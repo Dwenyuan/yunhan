@@ -5,16 +5,19 @@
 ## 文档
 
 - 架构设计：`docs/architecture.md`（开始开发前先读）
-- 词库格式：`docs/data-format.md`（待补充）
+- 需求规格：`docs/requirements.md`
+- 详细设计：`docs/detailed-design.md`
+- 词库格式：`docs/data-format.md`
+- 测试计划：`docs/test-plan.md`
 
 ## 当前状态
 
-目前只有项目文档和规划，尚未开始编码。
+M3 已完成：用户词频（`UserDict` 独立 `user.db`、批量/定时/防抖刷盘、损坏降级、排序加权）、配置即时生效（GSettings `changed`）、IBus 属性菜单（中/英文、显示五笔编码、设置入口占位）、调试日志开关；单元/集成测试覆盖。M4（安装与发布打包）待实现。
 
 ## 核心约束
 
 - 基于 **IBus + C++**，不自研输入法框架或 Wayland 协议，不使用 Qt。
-- 五笔 **98** 默认，86 可切换；支持五笔拼音混输，拼音候选附带五笔编码。
+- 五笔 **86**；支持五笔拼音混输，拼音候选附带五笔编码。
 - 拼音候选的 `display_text` 与 `commit_text` 必须分离（显示带编码，上屏只提交汉字）。
 - Shift 检测由引擎自己维护；`focus-in` / `focus-out` / `reset` / `disable` 必须重置按键状态。
 - 不记录用户输入内容到日志；调试日志默认关闭。

@@ -12,7 +12,7 @@
 
 本项目开发一个独立的 **IBus 输入法引擎**，目标：
 
-- **五笔 98 优先**，同时支持 86 码表（可配置切换）；词库可更新。
+- **五笔 86**（唯一支持的码表版本）；词库可更新。
 - **五笔 + 拼音混输**：始终同时评估五笔与拼音解释，五笔可匹配时优先五笔，无法匹配时自动回退拼音；不设纯拼音/纯五笔模式，统一通过候选排序与前导 `'` 临时强制拼音来覆盖两种使用习惯。
 - **拼音候选附带五笔编码**：输入拼音时，在候选字/词旁以弱化样式显示对应五笔编码，帮助记忆字形。
 - **可靠的 Shift 中/英文切换**：引擎自己维护按键状态，在 `focus-in`/`focus-out`/`reset` 时清理状态，不依赖上一次按键残留。
@@ -68,7 +68,7 @@ sudo apt install build-essential cmake pkg-config \
 │                 │ 查询                      │
 │  ┌──────────────▼───────────┐   ┌─────────┐  │
 │  │ DictionaryService        │◄──│ Settings│  │
-│  │  WubiTrie (98 / 86)      │   │ GSettings│ │
+│  │  WubiTrie (86)           │   │ GSettings│ │
 │  │  PinyinIndex             │   └─────────┘  │
 │  │  CharToWubi (反查)        │                │
 │  │  UserDict (用户词频)      │                │
@@ -95,8 +95,10 @@ yunhan/
 │   └── data-format.md           # 词库格式与转换约定（后续补充）
 ├── src/
 │   ├── main.cpp                 # 进程入口，注册 IBus engine GType
+│   ├── version.{h,cpp}
+│   ├── ibus/
+│   │   └── engine.{h,cpp}       # IBusEngine GObject 子类，信号桥接
 │   ├── engine/
-│   │   ├── engine.{h,cpp}       # IBusEngine GObject 子类，信号桥接
 │   │   ├── state_machine.{h,cpp}# 纯逻辑状态机（可单测）
 │   │   ├── shift_detector.{h,cpp}
 │   │   ├── candidate.{h,cpp}    # 候选模型（显示文本 / 上屏文本）
@@ -104,7 +106,7 @@ yunhan/
 │   ├── dict/
 │   │   ├── dictionary_service.{h,cpp}
 │   │   ├── wubi_dict.{h,cpp}    # 五笔码表 + 前缀索引
-│   │   ├── pinyin_dict.{h,cpp}  # 拼音音节/词频 + 分词
+│   │   ├── pinyin_dict.{h,cpp}  # 拼音音节/词频 + 切分
 │   │   ├── char_to_wubi.{h,cpp} # 汉字 -> 五笔编码反查
 │   │   └── user_dict.{h,cpp}    # 用户词频（独立 SQLite）
 │   ├── config/
@@ -141,7 +143,7 @@ yunhan/
 
 - 候选窗：`IBusLookupTable`（每页 9 条，可配置），`IBusText` 通过 `IBusAttrList` 对附加显示信息（五笔编码）做弱化颜色。
 - 上屏：`commit_text` 使用 **独立的上屏文本**，不是候选显示文本。例如拼音候选显示 `你  wqiy`，上屏只提交 `你`。
-- 属性菜单（顶栏小菜单）：中/英文状态、五笔版本（98/86）、显示五笔编码开关、设置入口。
+- 属性菜单（顶栏小菜单）：中/英文状态、显示五笔编码开关、设置入口。
 
 ### 5.2 IBus component 注册
 
@@ -160,7 +162,7 @@ yunhan/
       <icon>yunhan</icon>
       <layout>us</layout>
       <longname>云汉五笔</longname>
-      <description>五笔 98 / 拼音混输输入法</description>
+      <description>五笔 86 / 拼音混输输入法</description>
       <rank>50</rank>
     </engine>
   </engines>
@@ -168,6 +170,7 @@ yunhan/
 ```
 
 - 用户级安装：`~/.local/share/ibus/component/yunhan.xml` + `~/.local/bin/yunhan-engine`（或 `~/.local/libexec/yunhan/`），`ibus restart` 后 `ibus list-engine` 应出现 `yunhan`。
+  - 注意：IBus 1.5.x（含 1.5.34）的 `ibus_registry_load()` 默认只扫描系统 component 目录，用户目录需通过 `IBUS_COMPONENT_PATH=/usr/share/ibus/component:~/.local/share/ibus/component` 加入（`scripts/install-user.sh` 会写入 `~/.config/environment.d/90-yunhan-ibus.conf`，重新登录后生效）。
 - 系统级安装：`/usr/local/bin/yunhan-engine`、`/usr/local/share/ibus/component/`。
 
 ### 5.3 状态机
@@ -215,11 +218,11 @@ KeyEvent(keysym, keycode, state)
 3. **合并**：
    - 五笔候选优先展示，拼音候选紧随其后；五笔无匹配（或缓冲长度 > 4）时仅展示拼音候选。
    - 两种解释都合法时（如 `ni` 既是五笔前缀又是拼音），五笔候选在前，拼音候选随后，用户可直接数字选择。
-   - 输入过程中可用前导 `'` 临时强制本次按拼音解释（待确认交互细节）；除此之外不设纯五笔/纯拼音模式。
+   - 输入过程中可用前导 `'` 临时强制本次按拼音解释（preedit 显示 `'` + 缓冲）；除此之外不设纯五笔/纯拼音模式。
 
 **拼音候选显示五笔编码**：
 
-- 逐字反查表 `char_to_wubi` 给出每个汉字的主五笔码（98 优先）。
+- 逐字反查表 `char_to_wubi` 给出每个汉字的主五笔码（五笔 86 全码）。
 - 单字候选：`你  wqiy`
 - 词组候选：优先用该词在五笔词表中的整词编码；没有则逐字拼接（如 `ni'hao` 对应 `你好  wqiy vbg`，具体格式后续定）。
 - 展示文本用 `IBusText` 属性把五笔编码部分设为弱化色；候选数据保存 `commit_text` 与 `display_text` 两套字符串。
@@ -228,29 +231,28 @@ KeyEvent(keysym, keycode, state)
 
 **数据源（下载脚本管理，不直接入库）**：
 
-- 五笔 98 码表：优先选择许可清晰、更新活跃的公开词库（如 Rime 五笔 98 方案、ibus-table-wubi 系列等），需在 `data/THIRD_PARTY.md` 记录来源、版本、许可证、SHA256。
-- 五笔 86：作为可切换码表一并支持，结构相同。
+- 五笔 86 码表：优先选择许可清晰、更新活跃的公开词库（如海峰五笔 v10 BSD-3-Clause、Rime 五笔 86、ibus-table-wubi 系列等），需在 `data/THIRD_PARTY.md` 记录来源、版本、许可证、SHA256。
 - 拼音词库：拼音音节表 + 词频/短语数据（可来自开源拼音词库或 Rime 方案），同样记录许可。
 - 如果候选来源许可不适合直接再分发，只提供 `scripts/fetch_dicts.py` 下载，不将原始大文件提交仓库。
 
 **构建期转换**（`scripts/build_dict.py`）：
 
-- 原始文本（如 `wubi98.txt`）→ SQLite 工作库：
+- 原始文本（如 `wubi86.txt`）→ SQLite 工作库：
 
 ```sql
+-- 完整模式（含 meta / pinyin_syllables / 约束）见 docs/data-format.md
 CREATE TABLE wubi_entries (
-  code   TEXT NOT NULL,   -- 五笔编码 a-y/?（保留完整码）
+  code   TEXT NOT NULL,   -- 五笔 86 编码 a-y，1..4 位
   text   TEXT NOT NULL,   -- 汉字/词
   weight INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (code, text)
 );
 CREATE INDEX idx_wubi_code ON wubi_entries(code);
 
-CREATE TABLE char_wubi (  -- 汉字 -> 五笔编码反查（标注用）
+CREATE TABLE char_wubi (  -- 汉字 -> 主五笔编码反查（标注用，取最长全码）
   text TEXT NOT NULL,
   code TEXT NOT NULL,
-  version TEXT NOT NULL,  -- '98' / '86'
-  PRIMARY KEY (text, version, code)
+  PRIMARY KEY (text)
 );
 
 CREATE TABLE pinyin_entries (
@@ -277,7 +279,6 @@ Schema：`org.yunhan.ibus`，安装到 `~/.local/share/glib-2.0/schemas/`（或 
 
 | key | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `wubi-version` | s | `"98"` | `"98"` / `"86"` |
 | `page-size` | i | 9 | 候选每页数量 |
 | `show-wubi-code` | b | true | 拼音候选是否显示五笔编码 |
 | `left-shift-action` | s | `"toggle-chinese-english"` | 可改为禁用 |
@@ -313,7 +314,7 @@ scripts/install-user.sh
 
 - **单元测试（不依赖 IBus）**：
   - `ShiftDetector`：单击、长按、Shift+字母、左右 Shift、repeat、focus-out 中断序列。
-  - `WubiDict`：前缀查询、精确查询、排序、98/86 切换。
+  - `WubiDict`：前缀查询、精确查询、排序。
   - `PinyinDict`：音节切分、多音、词组、自动回退条件。
   - `CandidateList`：显示文本 vs 上屏文本、五笔编码标注、翻页/选择索引映射。
   - `StateMachine`：组合输入全流程、Escape/Enter/Backspace/标点。
@@ -326,7 +327,7 @@ scripts/install-user.sh
 ## 8. 里程碑
 
 1. **M0 骨架**：CMake 工程、engine 进程、component 注册、`ibus list-engine` 可见、空引擎可开关。
-2. **M1 五笔 98**：下载/转换五笔 98 词库；实现五笔输入、候选、翻页、上屏；86 码表可切换。
+2. **M1 五笔 86**：下载/转换五笔 86 词库；实现五笔输入、候选、翻页、上屏。
 3. **M2 拼音与混输**：拼音音节切分、词库、自动回退；拼音候选附带五笔编码。
 4. **M3 Shift 稳定性**：焦点/锁屏切换状态机修复；配置项；用户词频学习。
 5. **M4 打包体验**：安装脚本、图标、文档、演示 GIF/截图、可能的 GTK 设置窗口。
@@ -335,7 +336,7 @@ scripts/install-user.sh
 
 - **上层事件丢失**：需先确认 Shift 失灵是 ibus-table 状态问题还是 GNOME/IBus 事件分发问题；若事件根本不到引擎，需要给出替代方案（如改用 fcitx5 或上游修复）。
 - **词库许可**：下载来源与再分发许可必须逐个确认，未确认前不把大数据文件提交仓库。
-- **五笔 98 编码差异**：98 与 86 在部分字根/编码上不同；需要选定权威 98 码表并保留版本号，避免混用。
+- **码表版本一致性**：选定权威五笔 86 码表并记录版本号与 SHA256，避免词库更新后混用。
 - **拼音词库质量**：自动回退的候选质量取决于词频与分词；先做单字+常用词，再考虑整句。
 - **歧义策略**：五笔/拼音前缀重叠（如 `ni`）的排序与快捷键交互需要在 M2 实测调优。
 - **候选窗渲染差异**：GNOME Shell / IBus 面板 / 不同应用对 `IBusLookupTable` 属性颜色支持不同，需实测。
