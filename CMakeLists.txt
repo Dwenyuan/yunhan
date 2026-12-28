@@ -1,0 +1,153 @@
+cmake_minimum_required(VERSION 3.20)
+project(yunhan VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+include(GNUInstallDirs)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(IBUS REQUIRED IMPORTED_TARGET ibus-1.0)
+pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
+pkg_check_modules(SQLITE3 REQUIRED IMPORTED_TARGET sqlite3)
+
+if(DEFINED ENGINE_EXEC AND NOT ENGINE_EXEC STREQUAL "")
+  set(YUNHAN_ENGINE_EXEC "${ENGINE_EXEC}")
+else()
+  set(YUNHAN_ENGINE_EXEC "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/yunhan-engine")
+endif()
+
+# --- 核心逻辑库（不依赖 IBus） ---
+add_library(yunhan-core STATIC
+  src/config/settings.cpp
+  src/dict/char_to_wubi.cpp
+  src/dict/dictionary_service.cpp
+  src/dict/pinyin_dict.cpp
+  src/dict/user_dict.cpp
+  src/dict/wubi_dict.cpp
+  src/engine/candidate.cpp
+  src/engine/shift_detector.cpp
+  src/engine/state_machine.cpp
+  src/util/log.cpp
+  src/util/utf8.cpp
+  src/version.cpp
+)
+target_include_directories(yunhan-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(yunhan-core PUBLIC
+  PkgConfig::GLIB
+  PkgConfig::GIO
+  PkgConfig::SQLITE3
+)
+target_compile_options(yunhan-core PRIVATE -Wall -Wextra -Wpedantic)
+
+# --- IBus 引擎可执行文件 ---
+add_executable(yunhan-engine
+  src/main.cpp
+  src/ibus/engine.cpp
+)
+target_link_libraries(yunhan-engine PRIVATE
+  yunhan-core
+  PkgConfig::IBUS
+  PkgConfig::GLIB
+  PkgConfig::GIO
+)
+target_compile_options(yunhan-engine PRIVATE -Wall -Wextra -Wpedantic)
+
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/component/yunhan.xml.in
+  ${CMAKE_CURRENT_BINARY_DIR}/yunhan.xml
+  @ONLY
+)
+
+# --- 测试 ---
+include(CTest)
+option(YUNHAN_BUILD_TESTS "Build unit tests" ON)
+if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
+  function(yunhan_add_test name source)
+    add_executable(${name} tests/${source})
+    target_link_libraries(${name} PRIVATE yunhan-core)
+    target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME ${name} COMMAND ${name})
+  endfunction()
+
+  yunhan_add_test(test_version test_version.cpp)
+  yunhan_add_test(test_utf8 test_utf8.cpp)
+  yunhan_add_test(test_candidate test_candidate.cpp)
+  yunhan_add_test(test_shift_detector test_shift_detector.cpp)
+  yunhan_add_test(test_wubi_dict test_wubi_dict.cpp)
+  yunhan_add_test(test_pinyin_dict test_pinyin_dict.cpp)
+  yunhan_add_test(test_user_dict test_user_dict.cpp)
+  yunhan_add_test(test_state_machine test_state_machine.cpp)
+
+  # GSettings 单测：编译 schema 到构建目录
+  set(YUNHAN_TEST_SCHEMA_DIR "")
+  find_program(GLIB_COMPILE_SCHEMAS glib-compile-schemas)
+  if(GLIB_COMPILE_SCHEMAS)
+    set(YUNHAN_TEST_SCHEMA_DIR ${CMAKE_CURRENT_BINARY_DIR}/test-schemas)
+    file(MAKE_DIRECTORY ${YUNHAN_TEST_SCHEMA_DIR})
+    configure_file(
+      ${CMAKE_CURRENT_SOURCE_DIR}/data/schemas/org.yunhan.ibus.gschema.xml
+      ${YUNHAN_TEST_SCHEMA_DIR}/org.yunhan.ibus.gschema.xml
+      COPYONLY
+    )
+    execute_process(
+      COMMAND ${GLIB_COMPILE_SCHEMAS} --strict ${YUNHAN_TEST_SCHEMA_DIR}
+      RESULT_VARIABLE _schema_rc
+    )
+    if(_schema_rc EQUAL 0)
+      yunhan_add_test(test_settings test_settings.cpp)
+      set_tests_properties(test_settings PROPERTIES
+        ENVIRONMENT "GSETTINGS_SCHEMA_DIR=${YUNHAN_TEST_SCHEMA_DIR};GSETTINGS_BACKEND=memory")
+      add_test(NAME test_settings_fallback COMMAND test_settings --fallback)
+      set_tests_properties(test_settings_fallback PROPERTIES
+        ENVIRONMENT "GSETTINGS_SCHEMA_DIR=/nonexistent;GSETTINGS_BACKEND=memory")
+    endif()
+  endif()
+
+  find_package(Python3 COMPONENTS Interpreter)
+  if(Python3_FOUND)
+    add_test(NAME build_dict
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_build_dict.py)
+  endif()
+
+  # IBus 集成测试需要系统 Python 的 PyGObject/IBus 绑定
+  find_program(SYSTEM_PYTHON3 NAMES python3 PATHS /usr/bin NO_DEFAULT_PATH)
+  if(SYSTEM_PYTHON3)
+    execute_process(
+      COMMAND ${SYSTEM_PYTHON3} -c "import gi; gi.require_version('IBus','1.0')"
+      RESULT_VARIABLE _gi_rc
+      OUTPUT_QUIET
+      ERROR_QUIET
+    )
+    if(_gi_rc EQUAL 0)
+      add_test(NAME ibus_integration
+        COMMAND ${SYSTEM_PYTHON3} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_ibus_integration.py
+          $<TARGET_FILE:yunhan-engine>
+          ${CMAKE_CURRENT_SOURCE_DIR}/data/component/yunhan.xml.in
+          ${CMAKE_CURRENT_SOURCE_DIR}/scripts/build_dict.py
+          ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/wubi86_mini.tsv
+          ${YUNHAN_TEST_SCHEMA_DIR})
+    endif()
+  endif()
+endif()
+
+# --- 安装（系统级；用户级安装用 scripts/install-user.sh） ---
+install(TARGETS yunhan-engine RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/yunhan.xml
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/ibus/component)
+install(FILES data/schemas/org.yunhan.ibus.gschema.xml
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas)
+install(FILES data/icons/yunhan.svg
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(CODE "
+  execute_process(
+    COMMAND glib-compile-schemas --strict ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas
+    RESULT_VARIABLE _rc
+    ERROR_QUIET
+  )
+  if(NOT _rc EQUAL 0)
+    message(WARNING \"glib-compile-schemas failed for ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas\")
+  endif()
+")

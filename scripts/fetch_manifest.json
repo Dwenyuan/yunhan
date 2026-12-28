@@ -1,0 +1,22 @@
+{
+  "sources": [
+    {
+      "id": "wubi86",
+      "url": "https://raw.githubusercontent.com/haifengwubi/haifengwubi/a69e8f4acde123fd18b455a4feb9ee067f51ec25/tables/haifengwubi86-medium.txt",
+      "sha256": "c3c97fda933d21a54c267daceb7e91997a087700de4d495d12e14ae18501a7cd",
+      "license": "BSD-3-Clause",
+      "version": "a69e8f4acde123fd18b455a4feb9ee067f51ec25",
+      "format": "wubi-tsv",
+      "dest": "wubi86.txt"
+    },
+    {
+      "id": "pinyin",
+      "url": "https://raw.githubusercontent.com/rime/rime-pinyin-simp/615f87326eb3a03bc529c1e0c63b2f6bd30fa456/pinyin_simp.dict.yaml",
+      "sha256": "e341598343a0f0f2035bb1aafc34a7f3bb7887deeecb3f60796262aaa2983e6b",
+      "license": "Apache-2.0",
+      "version": "615f87326eb3a03bc529c1e0c63b2f6bd30fa456",
+      "format": "rime-dict",
+      "dest": "pinyin_simp.dict.yaml"
+    }
+  ]
+}

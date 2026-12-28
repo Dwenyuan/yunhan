@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>org.yunhan.IBus</name>
+  <description>云汉五笔输入法</description>
+  <exec>@YUNHAN_ENGINE_EXEC@</exec>
+  <version>@PROJECT_VERSION@</version>
+  <author>yunhan contributors</author>
+  <engines>
+    <engine>
+      <name>yunhan</name>
+      <language>zh_CN</language>
+      <icon>yunhan</icon>
+      <layout>us</layout>
+      <longname>云汉五笔</longname>
+      <description>五笔 86 / 拼音混输输入法</description>
+      <rank>50</rank>
+    </engine>
+  </engines>
+</component>

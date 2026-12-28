@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.yunhan.ibus" path="/org/yunhan/ibus/">
+    <key name="page-size" type="i">
+      <default>9</default>
+      <range min="5" max="9"/>
+      <summary>每页候选数</summary>
+    </key>
+    <key name="show-wubi-code" type="b">
+      <default>true</default>
+      <summary>拼音候选显示五笔编码</summary>
+    </key>
+    <key name="left-shift-action" type="s">
+      <default>"toggle-chinese-english"</default>
+      <choices>
+        <choice value="toggle-chinese-english"/>
+        <choice value="disabled"/>
+      </choices>
+      <summary>左 Shift 单击行为</summary>
+    </key>
+    <key name="remember-input-mode" type="b">
+      <default>true</default>
+      <summary>焦点切换后保留中英文状态</summary>
+    </key>
+    <key name="enter-action" type="s">
+      <default>"commit-first"</default>
+      <choices>
+        <choice value="commit-first"/>
+        <choice value="commit-raw"/>
+      </choices>
+      <summary>回车键行为</summary>
+    </key>
+    <key name="debug-log" type="b">
+      <default>false</default>
+      <summary>调试日志（不记录输入内容）</summary>
+    </key>
+  </schema>
+</schemalist>

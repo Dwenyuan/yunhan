@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD_DIR="${1:-$ROOT/build}"
+
+if [[ ! -x "$BUILD_DIR/yunhan-engine" ]]; then
+  echo "未找到构建产物：$BUILD_DIR/yunhan-engine，请先运行 cmake --build build" >&2
+  exit 1
+fi
+
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+ENGINE_DIR="$HOME/.local/libexec/yunhan"
+ENGINE_EXEC="$ENGINE_DIR/yunhan-engine"
+COMPONENT_DIR="$DATA_HOME/ibus/component"
+SYSTEM_COMPONENT_DIR="/usr/share/ibus/component"
+
+install -Dm755 "$BUILD_DIR/yunhan-engine" "$ENGINE_EXEC"
+install -Dm644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" \
+  "$DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
+if command -v glib-compile-schemas >/dev/null 2>&1; then
+  glib-compile-schemas "$DATA_HOME/glib-2.0/schemas"
+fi
+
+install -Dm644 "$ROOT/data/icons/yunhan.svg" \
+  "$DATA_HOME/icons/hicolor/scalable/apps/yunhan.svg"
+
+mkdir -p "$COMPONENT_DIR" "$DATA_HOME/yunhan/dict"
+DICT_SRC="$BUILD_DIR/dict/yunhan.db"
+if [[ -f "$DICT_SRC" ]]; then
+  install -Dm644 "$DICT_SRC" "$DATA_HOME/yunhan/dict/yunhan.db"
+else
+  echo "提示：未找到 $DICT_SRC，请先运行 scripts/fetch_dicts.py 与 scripts/build_dict.py 构建词库，否则输入无候选。" >&2
+fi
+sed "s|@YUNHAN_ENGINE_EXEC@|$ENGINE_EXEC|g; s|@PROJECT_VERSION@|0.1.0|g" \
+  "$ROOT/data/component/yunhan.xml.in" > "$COMPONENT_DIR/yunhan.xml"
+
+# IBus 1.5.x 的 ibus_registry_load() 默认只扫描系统 component 目录；
+# 通过 IBUS_COMPONENT_PATH 显式把用户目录加进去（同时保留系统目录）。
+COMPONENT_PATH="$SYSTEM_COMPONENT_DIR:$COMPONENT_DIR"
+mkdir -p "$CONFIG_HOME/environment.d"
+cat > "$CONFIG_HOME/environment.d/90-yunhan-ibus.conf" <<EOF
+IBUS_COMPONENT_PATH=$COMPONENT_PATH
+EOF
+
+if command -v ibus >/dev/null 2>&1; then
+  IBUS_COMPONENT_PATH="$COMPONENT_PATH" ibus restart >/dev/null 2>&1 || true
+fi
+
+echo "已安装云汉五笔到用户目录："
+echo "  引擎:      $ENGINE_EXEC"
+echo "  component: $COMPONENT_DIR/yunhan.xml"
+echo "  schema:    $DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
+echo "  IBUS_COMPONENT_PATH 已写入 $CONFIG_HOME/environment.d/90-yunhan-ibus.conf"
+echo "若当前会话未生效，请注销重新登录后运行 ibus list-engine 确认 yunhan 可见。"
