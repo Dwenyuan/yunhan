@@ -1,0 +1,18 @@
+# 编码	字词	权重
+wqiy	你	100
+wq	你	10
+trnt	我	100
+wbn	他	90
+vbg	好	100
+vb	好	10
+wqvb	你好	80
+khlg	中国	80
+kh	中	90
+lg	国	90
+a	工	100
+aaaa	工	10
+aa	式	80
+adnt	藏	50
+wwww	人	50
+# z 码属于非法/忽略项（海峰中的非汉字符号）
+zeta	ζ	10
