@@ -9,6 +9,7 @@
 
 备注：
 
-- 海峰五笔码表仓库自带 `SOURCES.md` / `NOTICE.md`，词库语料来源与许可在其仓库中说明。
+- 海峰五笔码表仓库自带 `SOURCES.md` / `NOTICE.md`，词库语料来源与许可在其仓库中说明；发布包随附完整许可文本见 `LICENSES/BSD-3-Clause.txt`。
+- rime-pinyin-simp 源自 Android PinyinIME（Apache-2.0），上游作者 Gong Chen；发布包随附 `LICENSES/Apache-2.0.txt`。
 - 五笔 86 码表中含 34 条 `z` 码非汉字符号条目，构建脚本按当前编码规范（`a-y`）跳过，不计入 `wubi_entries`。
 - 未采用的来源：微软系统词库（专有，不可再分发）、搜狗/QQ/百度细胞词库（版权与 ToS 限制）。

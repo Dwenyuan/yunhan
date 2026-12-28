@@ -79,6 +79,7 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
   yunhan_add_test(test_wubi_dict test_wubi_dict.cpp)
   yunhan_add_test(test_pinyin_dict test_pinyin_dict.cpp)
   yunhan_add_test(test_user_dict test_user_dict.cpp)
+  yunhan_add_test(test_log test_log.cpp)
   yunhan_add_test(test_state_machine test_state_machine.cpp)
 
   # GSettings 单测：编译 schema 到构建目录
@@ -129,6 +130,12 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
           ${CMAKE_CURRENT_SOURCE_DIR}/scripts/build_dict.py
           ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/wubi86_mini.tsv
           ${YUNHAN_TEST_SCHEMA_DIR})
+      add_test(NAME ibus_e2e_real_dict
+        COMMAND ${SYSTEM_PYTHON3} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_ibus_e2e_real_dict.py
+          $<TARGET_FILE:yunhan-engine>
+          ${CMAKE_CURRENT_SOURCE_DIR}/data/component/yunhan.xml.in
+          ${CMAKE_CURRENT_BINARY_DIR}/dict/yunhan.db
+          ${YUNHAN_TEST_SCHEMA_DIR})
     endif()
   endif()
 endif()
@@ -141,6 +148,18 @@ install(FILES data/schemas/org.yunhan.ibus.gschema.xml
   DESTINATION ${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas)
 install(FILES data/icons/yunhan.svg
   DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES data/THIRD_PARTY.md
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/yunhan)
+install(FILES LICENSES/BSD-3-Clause.txt LICENSES/Apache-2.0.txt
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/yunhan/LICENSES)
+install(CODE "
+  if(EXISTS \"${CMAKE_CURRENT_BINARY_DIR}/dict/yunhan.db\")
+    file(INSTALL DESTINATION \"${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/yunhan/dict\"
+      TYPE FILE FILES \"${CMAKE_CURRENT_BINARY_DIR}/dict/yunhan.db\")
+  else()
+    message(WARNING \"dictionary ${CMAKE_CURRENT_BINARY_DIR}/dict/yunhan.db not found; not installed\")
+  endif()
+")
 install(CODE "
   execute_process(
     COMMAND glib-compile-schemas --strict ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas

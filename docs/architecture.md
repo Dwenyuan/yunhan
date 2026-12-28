@@ -92,7 +92,11 @@ yunhan/
 ├── CLAUDE.md
 ├── docs/
 │   ├── architecture.md          # 本文档
-│   └── data-format.md           # 词库格式与转换约定（后续补充）
+│   ├── requirements.md          # 需求规格
+│   ├── detailed-design.md       # 详细设计
+│   ├── data-format.md           # 词库格式与转换约定
+│   └── test-plan.md             # 测试计划
+├── LICENSES/                    # 随包分发的第三方许可证全文
 ├── src/
 │   ├── main.cpp                 # 进程入口，注册 IBus engine GType
 │   ├── version.{h,cpp}
@@ -116,15 +120,17 @@ yunhan/
 │   ├── component/yunhan.xml.in   # IBus component 描述模板
 │   ├── schemas/org.yunhan.ibus.gschema.xml
 │   ├── icons/yunhan.svg
-│   └── raw/                         # 下载的原始词库（gitignore）
+│   ├── THIRD_PARTY.md            # 第三方词库来源/许可登记
+│   ├── syllables.txt             # 合法拼音音节表
+│   └── raw/                      # 下载的原始词库（gitignore）
 ├── scripts/
-│   ├── fetch_dicts.py           # 下载最新词库 + SHA256 校验
-│   └── build_dict.py            # 原始码表 -> SQLite/索引
+│   ├── fetch_dicts.py           # 下载词库 + SHA256 校验
+│   ├── build_dict.py            # 原始码表 -> SQLite
+│   ├── install-user.sh          # 用户级安装
+│   └── make-release.sh          # 发布打包（tar.gz / deb，预打包词库）
 ├── tests/
 │   ├── fixtures/                # 小规模测试码表（可入库）
-│   └── test_*.cpp
-└── packaging/
-    └── install-user.sh          # 用户级安装（MVP）
+│   └── test_*.cpp / test_*.py
 ```
 
 ## 5. 引擎设计

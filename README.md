@@ -14,7 +14,7 @@
 
 ## 当前阶段
 
-已完成 M3：M0–M2 能力 + 用户词频、属性菜单、配置即时生效；M4 安装与发布打包待实现。
+M4 已完成：M0–M3 能力 + 发布打包（预打包词库的 tar.gz/deb）、第三方许可随包分发、真实词库端到端测试与覆盖率补强。
 
 ## 计划结构
 
@@ -30,10 +30,51 @@ scripts/        # 词库下载/转换脚本
 ## 开发依赖（Ubuntu）
 
 ```bash
-sudo apt install build-essential cmake pkg-config \
+sudo apt install build-essential cmake ninja-build pkg-config \
   libibus-1.0-dev libglib2.0-dev libsqlite3-dev
 ```
 
+## 构建与测试
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+## 词库与安装
+
+词库原始文件不提交仓库，由脚本按 `scripts/fetch_manifest.json` 下载并校验：
+
+```bash
+python3 scripts/fetch_dicts.py
+python3 scripts/build_dict.py \
+  --wubi86 data/raw/wubi86.txt \
+  --pinyin data/raw/pinyin_simp.dict.yaml \
+  --syllables data/syllables.txt \
+  --out build/dict/yunhan.db
+```
+
+用户级安装（引擎、component、GSettings、词库、图标）：
+
+```bash
+scripts/install-user.sh
+```
+
+安装后需注销重新登录（或确保 `IBUS_COMPONENT_PATH` 包含用户 component 目录），再到系统输入源设置中添加「云汉五笔」。
+
+## 发布打包
+
+```bash
+scripts/make-release.sh
+```
+
+会在 `build/release/` 生成：
+- `yunhan-<version>-linux-<arch>.tar.gz`：含预打包 `yunhan.db`、引擎、component 模板、schema、图标、`scripts/install-user.sh`、文档与第三方许可；
+- `yunhan_<version>_<arch>.deb`（系统安装到 `/usr/libexec/yunhan/`、`/usr/share/ibus/component/` 等，含 `/usr/share/yunhan/dict/yunhan.db`）。
+
+第三方词库来源、版本与许可见 `data/THIRD_PARTY.md` 与 `LICENSES/`。
+
 ## 许可
 
-待定。
+项目代码许可证待定；随包分发的第三方词库数据许可见 `LICENSES/BSD-3-Clause.txt`（海峰五笔）与 `LICENSES/Apache-2.0.txt`（rime-pinyin-simp）。

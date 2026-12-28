@@ -1,9 +1,20 @@
+#include <glib-unix.h>
 #include <ibus.h>
 
+#include <csignal>
 #include <cstdio>
 
 #include "ibus/engine.h"
 #include "version.h"
+
+namespace {
+
+gboolean handle_quit_signal(gpointer /*user_data*/) {
+  ibus_quit();
+  return G_SOURCE_REMOVE;
+}
+
+}  // namespace
 
 int main(int argc, char** argv) {
   (void)argc;
@@ -31,6 +42,10 @@ int main(int argc, char** argv) {
     g_object_unref(bus);
     return 1;
   }
+
+  // 收到 SIGTERM/SIGINT 时退出主循环，让引擎对象析构并刷盘（也便于覆盖率落盘）。
+  g_unix_signal_add(SIGTERM, handle_quit_signal, nullptr);
+  g_unix_signal_add(SIGINT, handle_quit_signal, nullptr);
 
   ibus_main();
 

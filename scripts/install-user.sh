@@ -4,8 +4,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${1:-$ROOT/build}"
 
-if [[ ! -x "$BUILD_DIR/yunhan-engine" ]]; then
-  echo "未找到构建产物：$BUILD_DIR/yunhan-engine，请先运行 cmake --build build" >&2
+if [[ -x "$ROOT/bin/yunhan-engine" ]]; then
+  ENGINE_SRC="$ROOT/bin/yunhan-engine"
+else
+  ENGINE_SRC="$BUILD_DIR/yunhan-engine"
+fi
+if [[ ! -x "$ENGINE_SRC" ]]; then
+  echo "未找到引擎二进制：$ENGINE_SRC，请先运行 cmake --build build" >&2
   exit 1
 fi
 
@@ -16,7 +21,7 @@ ENGINE_EXEC="$ENGINE_DIR/yunhan-engine"
 COMPONENT_DIR="$DATA_HOME/ibus/component"
 SYSTEM_COMPONENT_DIR="/usr/share/ibus/component"
 
-install -Dm755 "$BUILD_DIR/yunhan-engine" "$ENGINE_EXEC"
+install -Dm755 "$ENGINE_SRC" "$ENGINE_EXEC"
 install -Dm644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" \
   "$DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
 if command -v glib-compile-schemas >/dev/null 2>&1; then
@@ -26,12 +31,27 @@ fi
 install -Dm644 "$ROOT/data/icons/yunhan.svg" \
   "$DATA_HOME/icons/hicolor/scalable/apps/yunhan.svg"
 
+# 文档与第三方许可
+if [[ -f "$ROOT/data/THIRD_PARTY.md" ]]; then
+  install -Dm644 "$ROOT/data/THIRD_PARTY.md" "$DATA_HOME/doc/yunhan/THIRD_PARTY.md"
+fi
+if [[ -d "$ROOT/LICENSES" ]]; then
+  for lic in "$ROOT"/LICENSES/*; do
+    [[ -f "$lic" ]] || continue
+    install -Dm644 "$lic" "$DATA_HOME/doc/yunhan/LICENSES/$(basename "$lic")"
+  done
+fi
+
 mkdir -p "$COMPONENT_DIR" "$DATA_HOME/yunhan/dict"
-DICT_SRC="$BUILD_DIR/dict/yunhan.db"
+if [[ -f "$ROOT/share/yunhan/dict/yunhan.db" ]]; then
+  DICT_SRC="$ROOT/share/yunhan/dict/yunhan.db"
+else
+  DICT_SRC="$BUILD_DIR/dict/yunhan.db"
+fi
 if [[ -f "$DICT_SRC" ]]; then
   install -Dm644 "$DICT_SRC" "$DATA_HOME/yunhan/dict/yunhan.db"
 else
-  echo "提示：未找到 $DICT_SRC，请先运行 scripts/fetch_dicts.py 与 scripts/build_dict.py 构建词库，否则输入无候选。" >&2
+  echo "提示：未找到词库 $DICT_SRC，请先运行 scripts/fetch_dicts.py 与 scripts/build_dict.py 构建词库，否则输入无候选。" >&2
 fi
 sed "s|@YUNHAN_ENGINE_EXEC@|$ENGINE_EXEC|g; s|@PROJECT_VERSION@|0.1.0|g" \
   "$ROOT/data/component/yunhan.xml.in" > "$COMPONENT_DIR/yunhan.xml"
@@ -52,5 +72,6 @@ echo "已安装云汉五笔到用户目录："
 echo "  引擎:      $ENGINE_EXEC"
 echo "  component: $COMPONENT_DIR/yunhan.xml"
 echo "  schema:    $DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
+echo "  词库:      $DATA_HOME/yunhan/dict/yunhan.db"
 echo "  IBUS_COMPONENT_PATH 已写入 $CONFIG_HOME/environment.d/90-yunhan-ibus.conf"
 echo "若当前会话未生效，请注销重新登录后运行 ibus list-engine 确认 yunhan 可见。"

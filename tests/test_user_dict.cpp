@@ -173,5 +173,51 @@ int main() {
     std::filesystem::remove(user_path.string() + ".bak");
   }
 
+  // 4. 无法打开数据库时降级为纯内存
+  {
+    const auto dir_path = temp_path("user_isdir.db");
+    std::filesystem::remove_all(dir_path);
+    std::filesystem::create_directories(dir_path);
+    UserDict user(dir_path);
+    YH_EXPECT_TRUE(!user.load());
+    YH_EXPECT_TRUE(!user.persistent());
+    YH_EXPECT_TRUE(user.loaded());
+    user.record(Source::Wubi, "a", "工");
+    YH_EXPECT_EQ(user.count(Source::Wubi, "a", "工"), 1);
+    YH_EXPECT_TRUE(!user.flush());
+    YH_EXPECT_TRUE(user.has_dirty());
+    std::filesystem::remove_all(dir_path);
+  }
+
+  // 5. 写入失败时回滚并保留脏数据，恢复后可重试
+  {
+    const auto path = temp_path("user_flush_fail.db");
+    std::filesystem::remove(path);
+    std::filesystem::remove(path.string() + ".bak");
+    UserDict user(path);
+    YH_EXPECT_TRUE(user.load());
+    YH_EXPECT_TRUE(user.flush());  // 无脏数据也应成功
+
+    sqlite3* external = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(path.c_str(), &external) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(external,
+        "CREATE TRIGGER fail_bad BEFORE INSERT ON user_freq "
+        "WHEN NEW.text = 'bad' BEGIN SELECT RAISE(ABORT, 'boom'); END;"));
+    user.record(Source::Wubi, "x", "bad");
+    YH_EXPECT_TRUE(!user.flush());
+    YH_EXPECT_TRUE(user.has_dirty());
+    YH_EXPECT_EQ(user.count(Source::Wubi, "x", "bad"), 1);
+    YH_EXPECT_TRUE(exec_sql(external, "DROP TRIGGER fail_bad;"));
+    sqlite3_close(external);
+    YH_EXPECT_TRUE(user.flush());
+    YH_EXPECT_TRUE(!user.has_dirty());
+
+    UserDict reloaded(path);
+    YH_EXPECT_TRUE(reloaded.load());
+    YH_EXPECT_EQ(reloaded.count(Source::Wubi, "x", "bad"), 1);
+    std::filesystem::remove(path);
+    std::filesystem::remove(path.string() + ".bak");
+  }
+
   return yunhan::test::summary("user_dict");
 }
