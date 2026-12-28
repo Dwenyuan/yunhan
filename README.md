@@ -2,6 +2,8 @@
 
 面向 Linux 桌面的轻量五笔/拼音输入法，基于 **IBus + C++** 实现。
 
+详细架构设计见 [docs/architecture.md](docs/architecture.md)。
+
 ## 目标
 
 - **五笔 98 字形**（逐步支持 86/98 码表切换），词库可更新
