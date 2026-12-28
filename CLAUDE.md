@@ -1,4 +1,4 @@
-# 星光五笔（xingguang）
+# 云汉五笔（yunhan）
 
 面向 Linux 桌面的 IBus 输入法引擎，C++23 + CMake。
 

@@ -1,4 +1,4 @@
-# 星光五笔（xingguang）
+# 云汉五笔（yunhan）
 
 面向 Linux 桌面的轻量五笔/拼音输入法，基于 **IBus + C++** 实现。
 

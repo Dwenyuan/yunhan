@@ -1,4 +1,4 @@
-# 星光五笔（xingguang）架构设计
+# 云汉五笔（yunhan）架构设计
 
 > 版本：0.1（设计稿）  
 > 状态：仅文档阶段，代码尚未开始。
@@ -13,7 +13,7 @@
 本项目开发一个独立的 **IBus 输入法引擎**，目标：
 
 - **五笔 98 优先**，同时支持 86 码表（可配置切换）；词库可更新。
-- **五笔 + 拼音混输**：五笔可匹配时优先五笔；无法匹配时自动回退拼音（也可手动锁定纯拼音模式）。
+- **五笔 + 拼音混输**：始终同时评估五笔与拼音解释，五笔可匹配时优先五笔，无法匹配时自动回退拼音；不设纯拼音/纯五笔模式，统一通过候选排序与前导 `'` 临时强制拼音来覆盖两种使用习惯。
 - **拼音候选附带五笔编码**：输入拼音时，在候选字/词旁以弱化样式显示对应五笔编码，帮助记忆字形。
 - **可靠的 Shift 中/英文切换**：引擎自己维护按键状态，在 `focus-in`/`focus-out`/`reset` 时清理状态，不依赖上一次按键残留。
 - 复用 IBus 现有生态（GTK/Qt/Wayland/XWayland 输入集成、ibus-daemon 调度），不自研输入法框架或 Wayland 协议。
@@ -29,7 +29,7 @@
 | 项 | 选择 | 说明 |
 |---|---|---|
 | 语言 | C++23 | 现代 C++，便于与 GObject/IBus C API 集成 |
-| 构建 | CMake + pkg-config | 输出 `xingguang-engine` |
+| 构建 | CMake + pkg-config | 输出 `yunhan-engine` |
 | 输入法框架 | IBus 1.0 C API | GObject 子类化 `IBusEngine` |
 | 基础库 | GLib / GIO / GSettings | 主循环、UTF-8、配置 |
 | 词库格式 | SQLite（原始/转换）+ 内存索引 | 热路径不查 SQLite |
@@ -55,7 +55,7 @@ sudo apt install build-essential cmake pkg-config \
 └────────────┬─────────────┘
              │ D-Bus（org.freedesktop.IBus.Engine）
 ┌────────────▼─────────────────────────────────┐
-│            xingguang-engine                  │
+│            yunhan-engine                  │
 │                                              │
 │  KeyEvent ──► ShiftDetector                  │
 │                   │                          │
@@ -86,7 +86,7 @@ sudo apt install build-essential cmake pkg-config \
 ## 4. 目录结构
 
 ```
-xingguang/
+yunhan/
 ├── CMakeLists.txt
 ├── README.md
 ├── CLAUDE.md
@@ -111,9 +111,9 @@ xingguang/
 │   │   └── settings.{h,cpp}     # GSettings 封装
 │   └── util/
 ├── data/
-│   ├── component/xingguang.xml.in   # IBus component 描述模板
-│   ├── schemas/org.xingguang.ibus.gschema.xml
-│   ├── icons/xingguang.svg
+│   ├── component/yunhan.xml.in   # IBus component 描述模板
+│   ├── schemas/org.yunhan.ibus.gschema.xml
+│   ├── icons/yunhan.svg
 │   └── raw/                         # 下载的原始词库（gitignore）
 ├── scripts/
 │   ├── fetch_dicts.py           # 下载最新词库 + SHA256 校验
@@ -141,25 +141,25 @@ xingguang/
 
 - 候选窗：`IBusLookupTable`（每页 9 条，可配置），`IBusText` 通过 `IBusAttrList` 对附加显示信息（五笔编码）做弱化颜色。
 - 上屏：`commit_text` 使用 **独立的上屏文本**，不是候选显示文本。例如拼音候选显示 `你  wqiy`，上屏只提交 `你`。
-- 属性菜单（顶栏小菜单）：当前模式（五笔/拼音/英文）、五笔版本（98/86）、显示五笔编码开关、设置入口。
+- 属性菜单（顶栏小菜单）：中/英文状态、五笔版本（98/86）、显示五笔编码开关、设置入口。
 
 ### 5.2 IBus component 注册
 
-`data/component/xingguang.xml.in` 描述：
+`data/component/yunhan.xml.in` 描述：
 
 ```xml
 <component>
-  <name>org.xingguang.IBus</name>
-  <description>星光五笔输入法</description>
+  <name>org.yunhan.IBus</name>
+  <description>云汉五笔输入法</description>
   <version>0.1.0</version>
   <exec>@ENGINE_EXEC@</exec>
   <engines>
     <engine>
-      <name>xingguang</name>
+      <name>yunhan</name>
       <language>zh_CN</language>
-      <icon>xingguang</icon>
+      <icon>yunhan</icon>
       <layout>us</layout>
-      <longname>星光五笔</longname>
+      <longname>云汉五笔</longname>
       <description>五笔 98 / 拼音混输输入法</description>
       <rank>50</rank>
     </engine>
@@ -167,8 +167,8 @@ xingguang/
 </component>
 ```
 
-- 用户级安装：`~/.local/share/ibus/component/xingguang.xml` + `~/.local/bin/xingguang-engine`（或 `~/.local/libexec/xingguang/`），`ibus restart` 后 `ibus list-engine` 应出现 `xingguang`。
-- 系统级安装：`/usr/local/bin/xingguang-engine`、`/usr/local/share/ibus/component/`。
+- 用户级安装：`~/.local/share/ibus/component/yunhan.xml` + `~/.local/bin/yunhan-engine`（或 `~/.local/libexec/yunhan/`），`ibus restart` 后 `ibus list-engine` 应出现 `yunhan`。
+- 系统级安装：`/usr/local/bin/yunhan-engine`、`/usr/local/share/ibus/component/`。
 
 ### 5.3 状态机
 
@@ -182,8 +182,8 @@ xingguang/
 
 ```
 KeyEvent(keysym, keycode, state)
-  ├─ release 事件 ──► ShiftDetector 检查是否单按 Shift → 切换模式/直通
-  ├─ EnglishDirect：除模式切换外直接返回 FALSE（交给应用）
+  ├─ release 事件 ──► ShiftDetector 检查是否单按 Shift → 切换中/英文/直通
+  ├─ EnglishDirect：除中/英文切换外直接返回 FALSE（交给应用）
   ├─ Composing：
   │    Backspace → 删除缓冲末尾，重算候选
   │    Escape    → 清空缓冲/preedit
@@ -198,7 +198,7 @@ KeyEvent(keysym, keycode, state)
 **Shift 检测（解决失焦后失灵）**：
 
 - 独立 `ShiftDetector`：记录本次按下的键，只有「按下 Shift_L/Shift_R → 期间无其他键 → 同键释放」才算一次单击；忽略自动重复（repeat）。
-- `Shift_L` 默认切换中/英文；`Shift_R` 默认切换五笔/拼音（与现有习惯兼容，可配置）。
+- `Shift_L` 默认切换中/英文；`Shift_R` 无默认动作（不提供五笔/拼音模式切换）。
 - `focus-in` / `focus-out` / `reset` / `disable` 必须清空 `pressed_key` 等状态，避免像 ibus-table 那样使用上一窗口残留的 `_prev_key`。
 - 单元测试必须覆盖：`Shift_L 按下 → focus_out → Shift_L 释放 → focus_in → Shift_L 按下/释放` 应只触发一次切换，不能卡死或双触发。
 
@@ -206,16 +206,16 @@ KeyEvent(keysym, keycode, state)
 
 ### 5.4 候选生成与混输策略
 
-输入缓冲只有小写字母（`a-z`）。在混合模式下同时评估：
+输入缓冲只有小写字母（`a-z`）。引擎不区分纯五笔/纯拼音模式，始终同时评估：
 
 1. **五笔解释**：用五笔前缀索引查 `buffer`。
    - 有精确候选或前缀候选 → 生成五笔候选（按词频/用户词频/长度排序）。
    - 五笔码最长 4 码；长度超过 4 且无匹配时必然走拼音。
 2. **拼音解释**：将 `buffer` 按拼音音节切分（动态规划/最长匹配），查拼音词库。
 3. **合并**：
-   - 五笔候选优先展示；拼音候选在其后或仅在五笔无匹配时展示（可配置 `auto-fallback` / `prefer-wubi`）。
+   - 五笔候选优先展示，拼音候选紧随其后；五笔无匹配（或缓冲长度 > 4）时仅展示拼音候选。
    - 两种解释都合法时（如 `ni` 既是五笔前缀又是拼音），五笔候选在前，拼音候选随后，用户可直接数字选择。
-   - 右 Shift 可强制切换纯拼音/纯五笔模式；输入过程中也可用前导 `'` 强制本次按拼音解释（待确认交互细节）。
+   - 输入过程中可用前导 `'` 临时强制本次按拼音解释（待确认交互细节）；除此之外不设纯五笔/纯拼音模式。
 
 **拼音候选显示五笔编码**：
 
@@ -267,23 +267,20 @@ CREATE TABLE pinyin_entries (
   - 五笔：按编码排序的数组 / Trie，支持按前缀枚举候选；
   - 拼音：音节集合 + 以音节序列为 key 的映射；
   - `char_to_wubi`：哈希表，O(1) 反查；
-  - 用户词频：独立 `~/.local/share/xingguang/user.db`，异步批量写回。
+  - 用户词频：独立 `~/.local/share/yunhan/user.db`，异步批量写回。
 - 热路径只读内存结构，目标按键→候选 < 10 ms，内存占用 < 100 MB。
 - 启动加载可延迟到首次按键/配置懒加载，避免影响 IBus 拉起速度。
 
 ### 5.6 配置（GSettings）
 
-Schema：`org.xingguang.ibus`，安装到 `~/.local/share/glib-2.0/schemas/`（或 `/usr/local/share/glib-2.0/schemas/`）。
+Schema：`org.yunhan.ibus`，安装到 `~/.local/share/glib-2.0/schemas/`（或 `/usr/local/share/glib-2.0/schemas/`）。
 
 | key | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `wubi-version` | s | `"98"` | `"98"` / `"86"` |
-| `input-mode` | s | `"hybrid"` | `hybrid` / `wubi` / `pinyin` |
 | `page-size` | i | 9 | 候选每页数量 |
 | `show-wubi-code` | b | true | 拼音候选是否显示五笔编码 |
-| `auto-fallback` | b | true | 五笔无匹配时是否自动回退拼音 |
-| `left-shift-action` | s | `"toggle-chinese-english"` | 可改为禁用/切换五笔拼音 |
-| `right-shift-action` | s | `"toggle-wubi-pinyin"` | 右 Shift 行为 |
+| `left-shift-action` | s | `"toggle-chinese-english"` | 可改为禁用 |
 | `remember-input-mode` | b | true | 焦点切换后是否保留中/英文状态 |
 | `debug-log` | b | false | 调试日志（不记录输入文本） |
 
@@ -303,12 +300,12 @@ scripts/install-user.sh
 
 执行内容：
 
-1. 安装二进制到 `~/.local/libexec/xingguang/xingguang-engine`。
-2. 安装 component XML 到 `~/.local/share/ibus/component/xingguang.xml`。
+1. 安装二进制到 `~/.local/libexec/yunhan/yunhan-engine`。
+2. 安装 component XML 到 `~/.local/share/ibus/component/yunhan.xml`。
 3. 安装 GSettings schema 并 `glib-compile-schemas`。
-4. 安装词典到 `~/.local/share/xingguang/dict/`。
-5. 安装图标到 `~/.local/share/icons/hicolor/scalable/apps/xingguang.svg`。
-6. `ibus restart`，提示用户到 GNOME 设置添加「星光五笔」输入源。
+4. 安装词典到 `~/.local/share/yunhan/dict/`。
+5. 安装图标到 `~/.local/share/icons/hicolor/scalable/apps/yunhan.svg`。
+6. `ibus restart`，提示用户到 GNOME 设置添加「云汉五笔」输入源。
 
 系统级安装可通过 CMake `install()` 到 `/usr/local`。
 
@@ -323,7 +320,7 @@ scripts/install-user.sh
 - **集成测试**：
   - `dbus-run-session` 启动测试用 `ibus-daemon`，检查 `ibus list-engine` 能发现引擎。
   - 通过 IBus D-Bus 或创建输入上下文发送按键事件，验证 commit 文本。
-  - 手工/脚本 checklist：GTK4 应用、Qt 应用、终端、XWayland 应用；切换焦点后左右 Shift；锁屏解锁后 Shift；五笔→拼音自动回退；拼音候选标注。
+  - 手工/脚本 checklist：GTK4 应用、Qt 应用、终端、XWayland 应用；切换焦点后 Shift_L；锁屏解锁后 Shift_L；右 Shift 单按不触发任何切换；五笔→拼音自动回退；拼音候选标注。
 - **数据测试**：词库转换脚本的黄金样本测试（固定小词表→预期 SQLite/候选结果）。
 
 ## 8. 里程碑
