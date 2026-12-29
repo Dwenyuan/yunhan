@@ -110,11 +110,27 @@ start_ibus_x11() {
   if [[ -z "$xauth" ]]; then
     xauth="$(ls -1t "/run/user/$(id -u)"/.mutter-Xwaylandauth.* 2>/dev/null | head -n1 || true)"
   fi
+  # 刚重启 IBus 服务时 daemon 可能尚未注册到会话总线；过早启动
+  # ibus-x11 会立即报 "Can not connect to ibus daemon" 并退出。
+  local i
+  for i in $(seq 1 20); do
+    if command -v ibus >/dev/null 2>&1 && ibus list-engine >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.25
+  done
   if command -v systemd-run >/dev/null 2>&1; then
-    systemctl --user stop yunhan-ibus-x11.service >/dev/null 2>&1 || true
-    local args=(--user --unit=yunhan-ibus-x11 --collect "--setenv=DISPLAY=$disp")
-    [[ -n "$xauth" ]] && args+=("--setenv=XAUTHORITY=$xauth")
-    systemd-run "${args[@]}" "$xim" --kill-daemon >/dev/null 2>&1 || true
+    for i in $(seq 1 10); do
+      systemctl --user stop yunhan-ibus-x11.service >/dev/null 2>&1 || true
+      sleep 0.2
+      local args=(--user --unit=yunhan-ibus-x11 --collect "--setenv=DISPLAY=$disp")
+      [[ -n "$xauth" ]] && args+=("--setenv=XAUTHORITY=$xauth")
+      systemd-run "${args[@]}" "$xim" --kill-daemon >/dev/null 2>&1 || true
+      sleep 0.4
+      if systemctl --user is-active --quiet yunhan-ibus-x11.service; then
+        return 0
+      fi
+    done
   else
     (DISPLAY="$disp" XAUTHORITY="$xauth" nohup "$xim" --kill-daemon >/dev/null 2>&1 &) || true
   fi
