@@ -37,10 +37,21 @@ fi
 
 install -Dm644 "$ROOT/data/icons/yunhan.svg" \
   "$DATA_HOME/icons/hicolor/scalable/apps/yunhan.svg"
+if [[ -d "$ROOT/data/icons/hicolor" ]]; then
+  for png in "$ROOT"/data/icons/hicolor/*/apps/yunhan.png; do
+    [[ -f "$png" ]] || continue
+    size_dir="$(basename "$(dirname "$(dirname "$png")")")"
+    install -Dm644 "$png" "$DATA_HOME/icons/hicolor/$size_dir/apps/yunhan.png"
+  done
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
+fi
 if [[ -x "$ENGINE_DIR/yunhan-settings" && -f "$ROOT/data/yunhan-settings.desktop.in" ]]; then
   mkdir -p "$DATA_HOME/applications"
+  rm -f "$DATA_HOME/applications/yunhan-settings.desktop"
   sed "s|@YUNHAN_SETTINGS_EXEC@|$ENGINE_DIR/yunhan-settings|g" \
-    "$ROOT/data/yunhan-settings.desktop.in" > "$DATA_HOME/applications/yunhan-settings.desktop"
+    "$ROOT/data/yunhan-settings.desktop.in" > "$DATA_HOME/applications/org.yunhan.Settings.desktop"
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$DATA_HOME/applications" >/dev/null 2>&1 || true
   fi

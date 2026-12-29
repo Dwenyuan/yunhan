@@ -38,6 +38,7 @@ fi
 install -m644 "$ROOT/data/component/yunhan.xml.in" "$STAGE_DIR/data/component/yunhan.xml.in"
 install -m644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" "$STAGE_DIR/data/schemas/"
 install -m644 "$ROOT/data/icons/yunhan.svg" "$STAGE_DIR/data/icons/"
+cp -R "$ROOT/data/icons/hicolor" "$STAGE_DIR/data/icons/"
 install -m644 "$ROOT/data/THIRD_PARTY.md" "$STAGE_DIR/data/THIRD_PARTY.md"
 install -m644 "$ROOT/data/yunhan-settings.desktop.in" "$STAGE_DIR/data/yunhan-settings.desktop.in"
 install -m644 "$ROOT/LICENSES/"* "$STAGE_DIR/LICENSES/"
@@ -76,9 +77,10 @@ if command -v dpkg-deb >/dev/null 2>&1; then
     "$ROOT/data/component/yunhan.xml.in" > "$DEB_ROOT/usr/share/ibus/component/yunhan.xml"
   install -m644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" "$DEB_ROOT/usr/share/glib-2.0/schemas/"
   install -m644 "$ROOT/data/icons/yunhan.svg" "$DEB_ROOT/usr/share/icons/hicolor/scalable/apps/"
+  cp -R "$ROOT/data/icons/hicolor/." "$DEB_ROOT/usr/share/icons/hicolor/"
   if [[ -x "$BUILD_DIR/yunhan-settings" ]]; then
     sed "s|@YUNHAN_SETTINGS_EXEC@|/usr/libexec/yunhan/yunhan-settings|g" \
-      "$ROOT/data/yunhan-settings.desktop.in" > "$DEB_ROOT/usr/share/applications/yunhan-settings.desktop"
+      "$ROOT/data/yunhan-settings.desktop.in" > "$DEB_ROOT/usr/share/applications/org.yunhan.Settings.desktop"
   fi
   install -m644 "$BUILD_DIR/dict/yunhan.db" "$DEB_ROOT/usr/share/yunhan/dict/yunhan.db"
   install -m644 "$ROOT/data/THIRD_PARTY.md" "$DEB_ROOT/usr/share/doc/yunhan/THIRD_PARTY.md"
@@ -107,6 +109,9 @@ if command -v ibus >/dev/null 2>&1; then
 fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
 fi
 exit 0
 EOF

@@ -72,7 +72,7 @@ if(GTK4_FOUND)
   set(YUNHAN_SETTINGS_EXEC "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/yunhan-settings")
   configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/data/yunhan-settings.desktop.in
-    ${CMAKE_CURRENT_BINARY_DIR}/yunhan-settings.desktop
+    ${CMAKE_CURRENT_BINARY_DIR}/org.yunhan.Settings.desktop
     @ONLY
   )
 else()
@@ -210,7 +210,7 @@ endif()
 install(TARGETS yunhan-engine RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(GTK4_FOUND)
   install(TARGETS yunhan-settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/yunhan-settings.desktop
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.yunhan.Settings.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 endif()
 install(PROGRAMS scripts/configure-app-ime.py
@@ -224,9 +224,11 @@ install(FILES data/schemas/org.yunhan.ibus.gschema.xml
   DESTINATION ${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas)
 install(FILES data/icons/yunhan.svg
   DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(DIRECTORY data/icons/hicolor/
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor)
 install(FILES data/THIRD_PARTY.md LICENSE NOTICE
   DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/yunhan)
-install(FILES LICENSES/BSD-3-Clause.txt LICENSES/Apache-2.0.txt
+install(FILES LICENSES/BSD-3-Clause.txt LICENSES/Apache-2.0.txt LICENSES/OFL-1.1.txt
   DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/yunhan/LICENSES)
 install(CODE "
   if(EXISTS \"${CMAKE_CURRENT_BINARY_DIR}/dict/yunhan.db\")

@@ -5,3 +5,6 @@ Copyright 2026 yunhan contributors
 
 随包分发的第三方词库与数据来源、版权声明与许可证见 data/THIRD_PARTY.md 与
 LICENSES/（海峰五笔 BSD-3-Clause、rime-pinyin-simp Apache-2.0）。
+
+图标字形轮廓（“汉”“五”）基于 Noto Sans CJK SC（Copyright 2010-2012 Google
+Corporation），按 SIL Open Font License 1.1 授权，全文见 LICENSES/OFL-1.1.txt。

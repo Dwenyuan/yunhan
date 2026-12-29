@@ -1,5 +1,56 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <rect x="4" y="4" width="56" height="56" rx="10" fill="#2f6fde"/>
-  <text x="32" y="42" text-anchor="middle" font-size="30" font-family="sans-serif" fill="#ffffff">汉</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="squircle">
+      <rect x="24" y="24" width="464" height="464" rx="108"/>
+    </clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38a2ff"/>
+      <stop offset="0.48" stop-color="#1e66e8"/>
+      <stop offset="1" stop-color="#1036a8"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="0.42" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="seal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd36b"/>
+      <stop offset="1" stop-color="#f39a1d"/>
+    </linearGradient>
+    <filter id="glyphShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+      <feOffset dx="0" dy="9" result="offsetblur"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.28"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <rect x="24" y="24" width="464" height="464" fill="url(#bg)"/>
+    <rect x="24" y="24" width="464" height="464" fill="url(#shine)"/>
+    <!-- 云纹：底部柔和云层 -->
+    <g fill="#ffffff" opacity="0.12">
+      <circle cx="132" cy="444" r="62"/>
+      <circle cx="214" cy="416" r="84"/>
+      <circle cx="326" cy="432" r="66"/>
+      <rect x="96" y="434" width="336" height="88" rx="44"/>
+    </g>
+    <g fill="#9ed4ff" opacity="0.16">
+      <circle cx="176" cy="454" r="36"/>
+      <circle cx="278" cy="462" r="42"/>
+      <circle cx="392" cy="448" r="40"/>
+    </g>
+    <!-- 主体“汉” -->
+    <g filter="url(#glyphShadow)" fill="#ffffff">
+      <path d="M85 744C149 714 232 665 270 629L336 726C294 761 210 806 147 832ZM35 473C99 444 186 397 226 362L288 462C244 495 157 539 93 564ZM61 3 157 -78C216 19 278 134 331 239L248 319C189 203 113 78 61 3ZM362 786V672H444L391 661C433 478 492 320 578 192C499 110 403 51 294 13C319 -10 347 -56 362 -87C473 -43 569 17 650 98C718 22 799 -39 898 -85C915 -56 951 -9 977 14C879 55 797 115 730 191C832 330 900 516 931 766L855 791L836 786ZM505 672H803C775 518 725 391 656 289C586 398 537 529 505 672Z" transform="translate(84.97,330.77) scale(0.28662,-0.28662)"/>
+    </g>
+    <!-- 右下角“五”印章 -->
+    <g transform="rotate(-6 409 409)">
+      <rect x="366" y="366" width="86" height="86" rx="20" fill="url(#seal)"/>
+      <rect x="366" y="366" width="86" height="86" rx="20" fill="none" stroke="#ffffff" stroke-opacity="0.42" stroke-width="2"/>
+      <path d="M167 468V351H338C322 253 305 159 287 77H54V-42H951V77H757C771 207 784 349 790 466L695 473L673 468H488L514 640H885V758H112V640H381L357 468ZM420 77C436 158 453 252 469 351H654C648 268 639 168 629 77Z" fill="#10307a" transform="translate(380.99,428.96) scale(0.05574,-0.05574)"/>
+    </g>
+    <!-- 外缘高光 -->
+    <rect x="25" y="25" width="462" height="462" rx="107" fill="none" stroke="#ffffff" stroke-opacity="0.20" stroke-width="2"/>
+  </g>
 </svg>

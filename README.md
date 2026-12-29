@@ -106,4 +106,4 @@ scripts/make-release.sh
 
 ## 许可
 
-项目自身代码采用 **Apache License 2.0**（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)）；随包分发的第三方词库数据许可见 `LICENSES/BSD-3-Clause.txt`（海峰五笔）与 `LICENSES/Apache-2.0.txt`（rime-pinyin-simp），来源登记见 `data/THIRD_PARTY.md`。
+项目自身代码采用 **Apache License 2.0**（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)）；随包分发的第三方词库数据许可见 `LICENSES/BSD-3-Clause.txt`（海峰五笔）与 `LICENSES/Apache-2.0.txt`（rime-pinyin-simp），来源登记见 `data/THIRD_PARTY.md`。图标矢量字形轮廓基于 Noto Sans CJK SC（SIL OFL 1.1，见 `LICENSES/OFL-1.1.txt`）。
