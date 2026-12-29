@@ -95,7 +95,7 @@
 - [x] GTK3/GTK4 Wayland 应用正常输入与上屏（2026-12-29 实测，见 4.1）。
 - [x] XWayland 应用正常输入与上屏（GTK3 `GDK_BACKEND=x11` 实测）。
 - [x] 终端应用正常输入与上屏（gnome-terminal Wayland 实测）。
-- [ ] Qt 应用正常输入与上屏（本机无 Qt 示例程序/绑定，待验证；见 `docs/known-issues.md` KI-3）。
+- [x] Qt6 Widgets（Wayland）应用正常输入与上屏（2026-12-29 实测，见 4.1；Qt xcb 模式未测）。
 - [x] 切换窗口焦点后单按 Shift_L 可切换中/英（两个 GTK4 窗口 Alt+Tab，含连续快速切换 10 次）。
 - [ ] 锁屏解锁后单按 Shift_L 可切换中/英（待手动验证；见 KI-4）。
 - [x] Shift_R 单按不触发任何切换；Shift+字母正常；模拟重复 Shift 按下只切换一次。
@@ -115,8 +115,10 @@
   - GTK4 Wayland：`wqiy` + 空格 → `你`。
   - XWayland（GTK3 `GDK_BACKEND=x11`）：`wqiy` + 空格 → `你`。
   - 终端（gnome-terminal Wayland）：`wqiy` → `你`，`nihao` → `你好`。
+  - Qt6 Widgets（Wayland）：`wqiy` → `你`、`nihao` → `你好`、`ni` → `悄`、`'ni` → `你`、`nih`+`2` → `你好`、`a`+空格 → `其`（用户词频学习生效）、`Shift_L` 切换（`abc你`）、`Shift_R` 不切换（`你`）。
   - 焦点切换：两个 GTK4 窗口 Alt+Tab；组合到一半切走再切回按空格插入字面空格（确认 focus-out 清空组合）；切换后 Shift_L 切换中/英正常；连续快速 Alt+Tab 10 次后仍正常；第二个窗口同样正常。
-- 未完成项：Qt 应用、锁屏解锁后 Shift、候选窗视觉/弱化色核对、性能/内存实测，以及 `Preferences` 设置窗口等后续事项统一记录在 `docs/known-issues.md`。
+  - 候选标注（KI-2）：通过 IBus 信号断言 `UpdateLookupTable` 显示文本与 `IBusAttrList` 前景色/范围，以及 `show-wubi-code` 开/关/再开；GNOME Shell 50 候选窗仅渲染纯文本标注（已核实）。
+- 未完成项：锁屏解锁后 Shift、性能/内存实测、`Preferences` 设置窗口、演示素材等统一记录在 `docs/known-issues.md`。
 
 ## 5. 性能与资源验证
 

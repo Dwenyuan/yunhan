@@ -10,7 +10,7 @@
 |---|---|---|---|
 | KI-1 | 五笔跨编码前缀候选排序被符号/生僻字抢占 | 高 | 已完成（2026-12-29） |
 | KI-2 | 候选窗显示（五笔编码弱化色、`show-wubi-code` 视觉）真实桌面未人工核对 | 中 | 已完成（2026-12-29） |
-| KI-3 | Qt 应用真实桌面验收未完成（本机无 Qt 示例/绑定） | 中 | 待验证 |
+| KI-3 | Qt 应用真实桌面验收未完成（本机无 Qt 示例/绑定） | 中 | 已完成（2026-12-29） |
 | KI-4 | 锁屏解锁后 `Shift_L` 验收未执行 | 中 | 待验证 |
 | KI-5 | 性能与内存指标（P95 < 10 ms、RSS < 100 MB、首键懒加载）未实测 | 中 | 待测试 |
 | KI-6 | `Preferences` 属性菜单仍是占位，无可视化设置窗口 | 低 | 待实现/可选 |
@@ -42,10 +42,17 @@
 - **验证**：`tests/test_ibus_integration.py` 新增 `UpdateLookupTable` 信号断言（显示文本、属性范围/颜色、`ShowWubiCode` 开关切换）。
 - **后续可选**：若要在 GNOME Shell 中视觉区分编码，需要 GNOME Shell 上游支持候选属性，或改用其它面板；当前采用文本标注作为通用兜底。
 
-### KI-3 Qt 应用验收
+### KI-3 Qt 应用验收（已完成 2026-12-29）
 
-- **现状**：本机仅有 `libqt6widgets6`，没有可运行的 Qt 示例程序或 PyQt 绑定，未测。
-- **待做**：安装/编译一个简单 Qt 应用（或 `python3-pyqt6` 小窗口），按 GTK 验收同样的 `wqiy`、`nihao`、Shift 切换流程测试。
+- **环境**：本机已安装 `qt6-base-dev`、`qt6-wayland` 与 `qt6-qpa-plugins`，无需额外安装；用 `g++ $(pkg-config --cflags --libs Qt6Widgets)` 编译最小 Qt6 Widgets 测试窗口（全屏 `QLineEdit`，`textChanged` 写入文件）验证。
+- **Qt6 Wayland 实测通过**：
+  - `wqiy` + 空格 → `你`；`nihao` + 空格 → `你好`
+  - `ni` + 空格 → `悄`（五笔优先）；`'ni` + 空格 → `你`（前导 `'` 强制拼音）
+  - `nih` + `2` → `你好`（混排候选中数字选词，KI-1 排序生效）
+  - `a` + 空格 → `其`（此前验收选择过 `其`，用户词频学习生效）
+  - `Shift_L` 单击切换中/英（`abc你`）；`Shift_R` 单击不切换（`你`）
+- **未测分支**：Qt `QT_QPA_PLATFORM=xcb`（XWayland）因当前会话缺少 `XAUTHORITY` 无法连接 `:0`，未测；Qt Wayland 已覆盖验收要求。
+- **备注**：验收产生的选词记录写入 `~/.local/share/yunhan/user.db`（学习行为正常）；如需重置用户词频可删除该文件。
 
 ### KI-4 锁屏解锁后 Shift 验收
 
