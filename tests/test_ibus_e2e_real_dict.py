@@ -160,6 +160,14 @@ def main() -> int:
             pump(300)
             check(commits == ["你好"], f"拼音 nihao 上屏不对: {commits}")
 
+            # 混排：nih 的零词频五笔前缀被过滤，只剩 尿频，数字 2 选拼音 你好
+            commits.clear()
+            type_text("nih")
+            pump(100)
+            check(key(ord("2")), "数字键未被消费")
+            pump(300)
+            check(commits == ["你好"], f"nih+2 选择拼音 你好不对: {commits}")
+
             # 前导 ' 强制拼音
             commits.clear()
             key(0x27)  # apostrophe

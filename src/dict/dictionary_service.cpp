@@ -23,7 +23,7 @@ bool check_schema_version(sqlite3* db, std::string* error) {
   bool ok = false;
   if (sqlite3_step(stmt) == SQLITE_ROW) {
     const auto* value = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
-    ok = value != nullptr && std::string_view(value) == "1";
+    ok = value != nullptr && std::string_view(value) == "2";
   }
   sqlite3_finalize(stmt);
   if (!ok) {
@@ -105,11 +105,11 @@ std::vector<Candidate> DictionaryService::query_wubi(std::string_view buffer) {
   if (!ensure_loaded()) {
     return candidates;
   }
-  auto score_fn = [this](const WubiEntry& entry) {
+  auto boost_fn = [this](const WubiEntry& entry) {
     const int32_t user = user_dict_.count(Source::Wubi, entry.code, entry.text);
-    return user_boost(user) + static_cast<double>(entry.weight);
+    return user_boost(user);
   };
-  const auto matches = wubi_.query(buffer, score_fn);
+  const auto matches = wubi_.query(buffer, boost_fn);
   candidates.reserve(matches.size());
   for (const WubiEntry* entry : matches) {
     const int32_t user = user_dict_.count(Source::Wubi, entry->code, entry->text);

@@ -226,8 +226,9 @@ recompute(buffer, force_pinyin):
 
 1. 在按 `(code, text)` 排序的条目数组中二分定位 `[lower_bound(prefix), lower_bound(prefix_next))`，其中 `prefix_next` 为 `prefix` 末字符加 1（编码字符集 `a-y` 连续）。
 2. 把条目分为精确组（`code == prefix`）与前缀组（`code` 以 prefix 开头且更长）。
-3. 每组内按 `score = 1000*log2(user_count+2) + weight` 降序，`text` 字典序升序兜底；精确组整体排在前缀组之前。
-4. 上限：前缀组取前 80 条，避免长前缀枚举过多。
+3. 精确组按 `score = user_boost + weight` 降序（`weight` 来自同码内顺序，保留海峰码表排序），`text` 字典序兜底；精确组整体排在前缀组之前。
+4. 前缀组：若存在 `freq > 0` 的候选，则过滤 `freq == 0` 的符号/生僻项（全部为零词频时不过滤）；按 `score = user_boost + log2(freq+1)*1000 + weight/1000` 降序、`text` 兜底。
+5. `user_boost = 1000*log2(user_count+2)`（用户词频）。上限：前缀组取前 80 条，避免长前缀枚举过多。
 
 ### 5.3 拼音切分与查询
 
@@ -268,8 +269,8 @@ class DictionaryService final : public CandidateProvider {
 - **默认路径**：`~/.local/share/yunhan/dict/yunhan.db`（`XDG_DATA_HOME` 优先）；可用环境变量 `YUNHAN_DICT_PATH` 覆盖（测试/调试用）。用户词频默认 `~/.local/share/yunhan/user.db`，可用 `YUNHAN_USER_DB_PATH` 覆盖。
 - **WubiDict**：启动时加载五笔 86 码表（唯一支持版本）。
   ```cpp
-  struct WubiEntry { std::string code; std::string text; int32_t weight; };
-  // entries_ 按 (code, text) 排序
+  struct WubiEntry { std::string code; std::string text; int32_t weight; int32_t freq; };
+  // entries_ 按 (code, text) 排序；weight 保留同码顺序，freq 用于前缀跨码排序
   ```
 - **PinyinDict**：`entries_` 按 `pinyin` 排序的 `std::vector<PinyinEntry>` + 音节集合；前缀与精确查询均二分。
 - **CharToWubi**：`unordered_map<std::string, std::string>`（单字 → 全码）。

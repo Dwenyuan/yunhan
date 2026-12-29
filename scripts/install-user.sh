@@ -64,7 +64,12 @@ cat > "$CONFIG_HOME/environment.d/90-yunhan-ibus.conf" <<EOF
 IBUS_COMPONENT_PATH=$COMPONENT_PATH
 EOF
 
-if command -v ibus >/dev/null 2>&1; then
+# 优先通过 systemd 的 GNOME IBus 会话服务生效，避免手动 daemon 跨注销残留。
+if command -v systemctl >/dev/null 2>&1 && \
+   systemctl --user list-unit-files 2>/dev/null | grep -q '^org.freedesktop.IBus.session.GNOME.service'; then
+  systemctl --user set-environment IBUS_COMPONENT_PATH="$COMPONENT_PATH" 2>/dev/null || true
+  systemctl --user restart org.freedesktop.IBus.session.GNOME.service >/dev/null 2>&1 || true
+elif command -v ibus >/dev/null 2>&1; then
   IBUS_COMPONENT_PATH="$COMPONENT_PATH" ibus restart >/dev/null 2>&1 || true
 fi
 

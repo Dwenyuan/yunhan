@@ -38,9 +38,10 @@ bool build_fixture_db(const std::filesystem::path& path) {
   }
   const char* schema = R"SQL(
     CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
-    INSERT INTO meta VALUES ('schema_version', '1');
+    INSERT INTO meta VALUES ('schema_version', '2');
     CREATE TABLE wubi_entries (
       code TEXT NOT NULL, text TEXT NOT NULL, weight INTEGER NOT NULL DEFAULT 0,
+      freq INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (code, text)) WITHOUT ROWID;
     CREATE INDEX idx_wubi_code ON wubi_entries(code);
     CREATE TABLE char_wubi (text TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY (text)) WITHOUT ROWID;
@@ -48,14 +49,14 @@ bool build_fixture_db(const std::filesystem::path& path) {
     CREATE TABLE pinyin_entries (
       pinyin TEXT NOT NULL, text TEXT NOT NULL, weight INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (pinyin, text)) WITHOUT ROWID;
-    INSERT INTO wubi_entries VALUES ('wqiy', '你', 100);
-    INSERT INTO wubi_entries VALUES ('wq', '你', 10);
-    INSERT INTO wubi_entries VALUES ('wqvb', '你好', 80);
-    INSERT INTO wubi_entries VALUES ('aa', '式', 80);
-    INSERT INTO wubi_entries VALUES ('a', '工', 100);
-    INSERT INTO wubi_entries VALUES ('aaaa', '工', 10);
-    INSERT INTO wubi_entries VALUES ('vbg', '好', 100);
-    INSERT INTO wubi_entries VALUES ('wwww', '人', 50);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('wqiy', '你', 100);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('wq', '你', 10);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('wqvb', '你好', 80);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('aa', '式', 80);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('a', '工', 100);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('aaaa', '工', 10);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('vbg', '好', 100);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('wwww', '人', 50);
     INSERT INTO char_wubi VALUES ('你', 'wqiy');
     INSERT INTO char_wubi VALUES ('好', 'vbg');
     INSERT INTO char_wubi VALUES ('工', 'aaaa');
@@ -137,5 +138,61 @@ int main() {
   std::filesystem::remove(temp_db_path("wubi_user2.db"));
   std::filesystem::remove(temp_db_path("wubi_user1.db").string() + ".bak");
   std::filesystem::remove(temp_db_path("wubi_user2.db").string() + ".bak");
+  // 前缀排序：全局词频优先、过滤零词频占位项；精确码保留同码顺序
+  {
+    const auto rank_path = temp_db_path("wubi_rank");
+    std::filesystem::remove(rank_path);
+    sqlite3* rdb = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(rank_path.c_str(), &rdb) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(rdb, R"SQL(
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+      INSERT INTO meta VALUES ('schema_version', '2');
+      CREATE TABLE wubi_entries (
+        code TEXT NOT NULL, text TEXT NOT NULL, weight INTEGER NOT NULL DEFAULT 0,
+        freq INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (code, text)) WITHOUT ROWID;
+      INSERT INTO wubi_entries VALUES
+        ('a', '工', 100000, 5450), ('aa', '工作', 100000, 107925),
+        ('aall', 'ª', 100000, 0), ('ak', '或', 100000, 83282),
+        ('adnt', '藏', 100000, 2119),
+        ('ni', '悄', 100000, 128), ('ni', '恍', 99999, 102), ('ni', '屑', 99998, 261),
+        ('nihi', '尿频', 100000, 132), ('niht', '眉清目秀', 100000, 0),
+        ('nihc', '𢽜', 100000, 0),
+        ('qq', '甲', 100000, 0), ('qqa', '乙', 99999, 0);
+    )SQL"));
+    WubiDict rank_dict;
+    std::string rank_error;
+    YH_EXPECT_TRUE(rank_dict.load(rdb, &rank_error));
+    sqlite3_close(rdb);
+
+    auto a = rank_dict.query("a");
+    YH_EXPECT_EQ(a.size(), std::size_t{4});  // 工 + 工作/或/藏；零词频 ª 被过滤
+    YH_EXPECT_EQ(a[0]->text, std::string("工"));
+    YH_EXPECT_EQ(a[1]->text, std::string("工作"));
+    YH_EXPECT_EQ(a[2]->text, std::string("或"));
+    YH_EXPECT_EQ(a[3]->text, std::string("藏"));
+
+    auto ni = rank_dict.query("ni");
+    YH_EXPECT_EQ(ni.size(), std::size_t{4});  // 精确组保留 悄/恍/屑 顺序 + 尿频
+    YH_EXPECT_EQ(ni[0]->text, std::string("悄"));
+    YH_EXPECT_EQ(ni[1]->text, std::string("恍"));
+    YH_EXPECT_EQ(ni[2]->text, std::string("屑"));
+    YH_EXPECT_EQ(ni[3]->text, std::string("尿频"));
+
+    // 用户词频额外加分可提升前缀组中的候选
+    auto boosted = rank_dict.query("a", [](const WubiEntry& e) {
+      return e.text == "藏" ? 10000.0 : 0.0;
+    });
+    YH_EXPECT_EQ(boosted.size(), std::size_t{4});
+    YH_EXPECT_EQ(boosted[0]->text, std::string("工"));  // 精确组仍在最前
+    YH_EXPECT_EQ(boosted[1]->text, std::string("藏"));
+
+    // 前缀组全为零词频时不过滤
+    auto q = rank_dict.query("q");
+    YH_EXPECT_EQ(q.size(), std::size_t{2});
+    YH_EXPECT_EQ(q[0]->text, std::string("甲"));
+    YH_EXPECT_EQ(q[1]->text, std::string("乙"));
+    std::filesystem::remove(rank_path);
+  }
+
   return yunhan::test::summary("wubi_dict");
 }

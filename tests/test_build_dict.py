@@ -61,12 +61,20 @@ def main() -> int:
         check(r2.returncode == 0, f"第二次构建失败: {r2.stderr}")
 
         tables = dump_tables(db1)
-        check(tables["schema_version"] == ("1",), "schema_version 应为 1")
+        check(tables["schema_version"] == ("2",), "schema_version 应为 2")
         check(len(tables["wubi_entries"]) == 15, f"wubi 条数不对: {len(tables['wubi_entries'])}")
         check(
-            all("z" not in code for code, _text, _w in tables["wubi_entries"]),
+            all("z" not in code for code, _text, _w, _f in tables["wubi_entries"]),
             "z 码条目不应入库",
         )
+        wubi_by_key = {(code, text): (weight, freq)
+                       for code, text, weight, freq in tables["wubi_entries"]}
+        check(wubi_by_key[("wqiy", "你")] == (100, 100),
+              f"你 的同码权重/freq 不对: {wubi_by_key.get(('wqiy', '你'))}")
+        check(wubi_by_key[("wqvb", "你好")] == (80, 80),
+              f"你好 的 freq 应来自拼音词库: {wubi_by_key.get(('wqvb', '你好'))}")
+        check(wubi_by_key[("a", "工")][1] == 0,
+              "拼音词库未收录的字 freq 应为 0")
         char_wubi = dict(tables["char_wubi"])
         check(char_wubi.get("你") == "wqiy", f"你 应为 wqiy: {char_wubi.get('你')}")
         check(char_wubi.get("工") == "aaaa", f"工 应取最长全码 aaaa: {char_wubi.get('工')}")

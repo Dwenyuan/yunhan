@@ -28,9 +28,10 @@ bool build_service_db(const std::filesystem::path& path) {
   if (sqlite3_open(path.c_str(), &db) != SQLITE_OK) return false;
   const char* sql = R"SQL(
     CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
-    INSERT INTO meta VALUES ('schema_version', '1');
+    INSERT INTO meta VALUES ('schema_version', '2');
     CREATE TABLE wubi_entries (
       code TEXT NOT NULL, text TEXT NOT NULL, weight INTEGER NOT NULL DEFAULT 0,
+      freq INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (code, text)) WITHOUT ROWID;
     CREATE INDEX idx_wubi_code ON wubi_entries(code);
     CREATE TABLE char_wubi (text TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY (text)) WITHOUT ROWID;
@@ -38,7 +39,7 @@ bool build_service_db(const std::filesystem::path& path) {
     CREATE TABLE pinyin_entries (
       pinyin TEXT NOT NULL, text TEXT NOT NULL, weight INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (pinyin, text)) WITHOUT ROWID;
-    INSERT INTO wubi_entries VALUES ('aa', '工', 100), ('ab', '戈', 50), ('ac', '草', 40);
+    INSERT INTO wubi_entries(code, text, weight) VALUES ('aa', '工', 100), ('ab', '戈', 50), ('ac', '草', 40);
     INSERT INTO char_wubi VALUES ('工', 'aaaa'), ('戈', 'agnt'), ('草', 'ajf');
     INSERT INTO pinyin_syllables VALUES ('ni');
     INSERT INTO pinyin_entries VALUES ('ni', '你', 1000), ('ni', '尼', 500);

@@ -220,6 +220,7 @@ CREATE TABLE wubi_entries (
   code    TEXT NOT NULL,
   text    TEXT NOT NULL,
   weight  INTEGER NOT NULL DEFAULT 0,
+  freq    INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (code, text)
 ) WITHOUT ROWID;
 CREATE INDEX idx_wubi_code ON wubi_entries(code);
@@ -268,6 +269,7 @@ def source_meta(manifest_path: Path, dest_name: str) -> dict[str, str]:
 def write_db(
     out_path: Path,
     wubi: dict[tuple[str, str], int],
+    freq: dict[str, int],
     char_wubi: dict[str, str],
     pinyin: dict[tuple[str, str], int],
     syllables: set[str],
@@ -286,8 +288,11 @@ def write_db(
                 sorted(meta.items()),
             )
             conn.executemany(
-                "INSERT INTO wubi_entries(code, text, weight) VALUES (?, ?, ?)",
-                [(code, text, weight) for (code, text), weight in sorted(wubi.items())],
+                "INSERT INTO wubi_entries(code, text, weight, freq) VALUES (?, ?, ?, ?)",
+                [
+                    (code, text, weight, freq.get(text, 0))
+                    for (code, text), weight in sorted(wubi.items())
+                ],
             )
             conn.executemany(
                 "INSERT INTO char_wubi(text, code) VALUES (?, ?)",
@@ -353,6 +358,10 @@ def main(argv: list[str] | None = None) -> int:
             f"输入 {pinyin_stats.total_lines} 行，跳过非法 {pinyin_stats.skipped_invalid} 行",
             file=sys.stderr,
         )
+    freq = {}
+    for (_pinyin, text), weight in pinyin.items():
+        if weight > freq.get(text, 0):
+            freq[text] = weight
 
     if not wubi:
         print("[error] 五笔 86 词库为空", file=sys.stderr)
@@ -363,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     meta = {
-        "schema_version": "1",
+        "schema_version": "2",
         "dict_version": args.dict_version,
         "built_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
@@ -373,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
         meta.update(source_meta(manifest_path, Path(args.pinyin).name))
 
     out_path = Path(args.out)
-    write_db(out_path, wubi, char_wubi, pinyin, syllables, meta)
+    write_db(out_path, wubi, freq, char_wubi, pinyin, syllables, meta)
     print(f"已写入 {out_path}", file=sys.stderr)
     return 0
 

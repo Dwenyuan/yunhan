@@ -80,7 +80,8 @@ CREATE TABLE meta (
 CREATE TABLE wubi_entries (
   code    TEXT NOT NULL,        -- 五笔 86 编码，1..4 位，a-y
   text    TEXT NOT NULL,
-  weight  INTEGER NOT NULL DEFAULT 0,
+  weight  INTEGER NOT NULL DEFAULT 0,  -- 同码内顺序权重（保留码表顺序）
+  freq    INTEGER NOT NULL DEFAULT 0,  -- 全局词频（来自拼音词库权重，前缀排序用）
   PRIMARY KEY (code, text)
 ) WITHOUT ROWID;
 CREATE INDEX idx_wubi_code ON wubi_entries(code);
@@ -105,7 +106,8 @@ CREATE TABLE pinyin_entries (
 
 说明：
 
-- `schema_version = 1`；加载时若不匹配，引擎拒绝使用并记录不含用户数据的错误事件。
+- `schema_version = 2`；加载时若不匹配，引擎拒绝使用并记录不含用户数据的错误事件。
+- `wubi_entries.weight` 保存同码内顺序权重（海峰两列码表按行序派生，`100000 - rank`）；`wubi_entries.freq` 由 `build_dict.py` 从 `--pinyin` 词库权重按文本取最大值派生（未收录则为 0），仅用于前缀查询的跨码排序，不改变精确码组的码表顺序。
 - `char_wubi` 由 `build_dict.py` 从 `wubi_entries` 的单字条目派生：同一字多个编码时取**最长码（全码）**；同长取 `weight` 大者，再取字典序最小者。每字一条。
 - `wubi_entries` 的 `weight` 沿用来源权重；用户词频不写回此处。
 
@@ -150,6 +152,7 @@ python3 scripts/build_dict.py \
 ```
 
 - `--syllables` 为随仓库的合法拼音音节表 `data/syllables.txt`（415 个无调音节，每行一个，由 rime-pinyin-simp 音节集合生成）。
+- 提供 `--pinyin` 时同时把其权重汇总为 `wubi_entries.freq`（按文本取最大权重）；未提供则 freq 全为 0。
 - 输出 SQLite 后执行自检：表行数、非法编码计数为 0、`char_wubi` 每字一条；筛选后五笔为空时返回非零。
 - `--check` 模式仅校验不写库，供 CTest 黄金样本测试使用。
 - 已实现：`scripts/fetch_dicts.py`、`scripts/build_dict.py`、`scripts/fetch_manifest.json`、`tests/test_build_dict.py`。

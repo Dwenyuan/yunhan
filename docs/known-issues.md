@@ -8,30 +8,30 @@
 
 | 编号 | 事项 | 优先级 | 状态 |
 |---|---|---|---|
-| KI-1 | 五笔跨编码前缀候选排序被符号/生僻字抢占 | 高 | 待修复 |
+| KI-1 | 五笔跨编码前缀候选排序被符号/生僻字抢占 | 高 | 已完成（2026-12-29） |
 | KI-2 | 候选窗显示（五笔编码弱化色、`show-wubi-code` 视觉）真实桌面未人工核对 | 中 | 待验证 |
 | KI-3 | Qt 应用真实桌面验收未完成（本机无 Qt 示例/绑定） | 中 | 待验证 |
 | KI-4 | 锁屏解锁后 `Shift_L` 验收未执行 | 中 | 待验证 |
 | KI-5 | 性能与内存指标（P95 < 10 ms、RSS < 100 MB、首键懒加载）未实测 | 中 | 待测试 |
 | KI-6 | `Preferences` 属性菜单仍是占位，无可视化设置窗口 | 低 | 待实现/可选 |
-| KI-7 | 真实桌面安装后需重新登录才能让 GNOME 识别新 component | 低 | 待优化文档/打包 |
+| KI-7 | 真实桌面安装后需重新登录才能让 GNOME 识别新 component | 低 | 已改进（安装脚本改用 systemd 服务） |
 | KI-8 | 演示 GIF / 截图未制作 | 低 | 待补充 |
 | KI-9 | 项目代码许可证未确定 | 低 | 待决定 |
 | KI-10 | 测试覆盖率剩余缺口（整体 85.2%） | 低 | 持续补强 |
 
 ## 详细说明
 
-### KI-1 五笔跨编码前缀候选排序
+### KI-1 五笔跨编码前缀候选排序（已完成 2026-12-29）
 
-- **现象**：海峰五笔 86 两列码表没有显式权重，`build_dict.py` 按“同码内行序”派生权重（`100000 - rank`）。不同编码的第一条候选都是 `100000`，导致前缀查询跨编码排序时按文本字典序把符号/生僻字排在常用词前：
-  - 输入 `a` 翻到第 2 页首个候选是符号 `⏀`；
-  - 真实词库输入 `nih` 时五笔前缀候选为 `尿频`、`眉清目秀`、`𢽜`，拼音 `你好` 排在第 4。
-- **影响**：同码内（精确码）排序正常；跨编码前缀候选及混输时的五笔优先列表可用性下降。
-- **修复方向**：
-  1. 在 `build_dict.py` 引入全局词频权重（如用 MIT 许可的 THUOCL / jieba 词频或字频数据，对命中词给更高权重，未命中保留行序），或换用带权重的词库源；
-  2. 权重改为按“简码级别 + 常用度”归一化，同时保持同码原顺序；
-  3. 补数据测试 + 真实词库排序用例（如 `a`、`nih`、`w` 的前 N 个候选）。
-- **涉及文件**：`scripts/build_dict.py`、`data-format.md`、`tests/test_build_dict.py`。
+- **原现象**：海峰五笔 86 两列码表没有显式权重，`build_dict.py` 按“同码内行序”派生权重（`100000 - rank`）。不同编码的第一条候选都是 `100000`，导致前缀查询跨编码排序时按文本字典序把符号/生僻字排在常用词前：输入 `a` 翻到第 2 页首个是符号 `⏀`；输入 `nih` 时五笔前缀候选为 `尿频`、`眉清目秀`、`𢽜`，拼音 `你好` 排第 4。
+- **修复内容**：
+  - `wubi_entries` 增加 `freq` 列（schema_version 升为 `2`）：由 `build_dict.py` 从 `--pinyin`（rime-pinyin-simp）权重按文本取最大值派生，不新增词库源；
+  - `weight` 继续保留海峰同码顺序，精确码组排序仍按 `weight`（`a` → 工/其/东，`ni` → 悄/恍/屑）；
+  - 前缀组按 `log2(freq+1)*1000 + weight/1000 + user_boost` 排序；若存在 `freq>0` 候选，过滤 `freq==0` 的符号/生僻项（全零词频时不过滤，保留生僻字兜底）；
+  - 真实数据效果：`a` 前缀前几位为 工作/或/东西/其实/或者/其他/项目/功能；`nih` 仅剩 `尿频`（五笔优先）后紧跟拼音 `你好`（数字 2 可选）；旧 `⏀` 等符号不再抢占前缀候选。
+- **兼容性**：`schema_version` 变为 2，已有 `yunhan.db` 需用 `scripts/build_dict.py` 重新构建（`scripts/make-release.sh` 会自动重建）。
+- **验证**：`test_build_dict.py`（freq 派生）、`test_wubi_dict`（精确顺序保留、前缀频排序、零词频过滤、全零兜底、boost）、`test_ibus_e2e_real_dict.py`（真实词库 `nih`+`2` → `你好`）全部通过。
+- **说明**：按需求 FR-3，五笔候选整体仍排在拼音候选之前，因此 `nih` 下 `尿频` 仍排第一；其后的 `你好` 已从第 4 位提升到第 2 位。
 
 ### KI-2 候选窗视觉核对
 
@@ -58,10 +58,11 @@
 - **现状**：`Preferences` 属性菜单只记录 `preferences_activate` 事件，无实际动作；GTK 设置窗口未实现。
 - **待做**：做一个轻量 GTK 设置窗口（或调用 `gsettings`/既有工具），绑定 `page-size`、`show-wubi-code`、`enter-action`、`left-shift-action`、`remember-input-mode`、`debug-log`；或明确从菜单移除该项。
 
-### KI-7 首次安装体验
+### KI-7 首次安装体验（已改进）
 
 - **现状**：IBus 1.5.34 默认不扫描用户 component 目录，`install-user.sh` 写入 `~/.config/environment.d/90-yunhan-ibus.conf` 后需要注销重新登录；重新登录后还应在 GNOME 设置 → 键盘 → 输入源中添加「云汉五笔」。真实桌面验收时临时用带 `IBUS_COMPONENT_PATH` 的 `ibus-daemon --cache=refresh` 启动，测试后已还原用户输入源。
-- **待做**：README/安装脚本补充更明确提示（或提供 `.deb` 系统安装说明）；评估安装脚本能否在无需重新登录时提示并切换。
+- **已改进**：`install-user.sh` 不再调用 `ibus restart`（可能留下跨注销存活的手动 daemon，导致新会话 `org.freedesktop.IBus.session.GNOME.service` 报“已有 ibus-daemon”失败），改为在 GNOME 环境下通过 `systemctl --user set-environment` + 重启 `org.freedesktop.IBus.session.GNOME.service` 生效；无 systemd 环境才回退 `ibus restart`。
+- **注意**：仍需确保系统 IBus 服务由 systemd 管理，避免手动 `ibus-daemon --daemonize` 跨会话残留。
 
 ### KI-8 演示素材
 

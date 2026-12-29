@@ -250,7 +250,8 @@ KeyEvent(keysym, keycode, state)
 CREATE TABLE wubi_entries (
   code   TEXT NOT NULL,   -- 五笔 86 编码 a-y，1..4 位
   text   TEXT NOT NULL,   -- 汉字/词
-  weight INTEGER NOT NULL DEFAULT 0,
+  weight INTEGER NOT NULL DEFAULT 0,  -- 同码内顺序权重
+  freq   INTEGER NOT NULL DEFAULT 0,  -- 全局词频（前缀排序）
   PRIMARY KEY (code, text)
 );
 CREATE INDEX idx_wubi_code ON wubi_entries(code);

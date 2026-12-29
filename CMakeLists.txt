@@ -103,7 +103,7 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
         ENVIRONMENT "GSETTINGS_SCHEMA_DIR=${YUNHAN_TEST_SCHEMA_DIR};GSETTINGS_BACKEND=memory")
       add_test(NAME test_settings_fallback COMMAND test_settings --fallback)
       set_tests_properties(test_settings_fallback PROPERTIES
-        ENVIRONMENT "GSETTINGS_SCHEMA_DIR=/nonexistent;GSETTINGS_BACKEND=memory")
+        ENVIRONMENT "GSETTINGS_SCHEMA_DIR=/nonexistent;GSETTINGS_BACKEND=memory;XDG_DATA_HOME=/nonexistent;XDG_DATA_DIRS=/nonexistent")
     endif()
   endif()
 
