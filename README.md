@@ -84,11 +84,11 @@ scripts/make-release.sh
 ```
 
 会在 `build/release/` 生成：
-- `yunhan-<version>-linux-<arch>.tar.gz`：含预打包 `yunhan.db`、引擎、component 模板、schema、图标、`scripts/install-user.sh`、文档与第三方许可；
+- `yunhan-<version>-linux-<arch>.tar.gz`：含预打包 `yunhan.db`、引擎、component 模板、schema、图标、`scripts/install-user.sh`、文档、项目 `LICENSE`/`NOTICE` 与第三方许可；
 - `yunhan_<version>_<arch>.deb`（系统安装到 `/usr/libexec/yunhan/`、`/usr/share/ibus/component/` 等，含 `/usr/share/yunhan/dict/yunhan.db`）。
 
 第三方词库来源、版本与许可见 `data/THIRD_PARTY.md` 与 `LICENSES/`。
 
 ## 许可
 
-项目代码许可证待定；随包分发的第三方词库数据许可见 `LICENSES/BSD-3-Clause.txt`（海峰五笔）与 `LICENSES/Apache-2.0.txt`（rime-pinyin-simp）。
+项目自身代码采用 **Apache License 2.0**（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)）；随包分发的第三方词库数据许可见 `LICENSES/BSD-3-Clause.txt`（海峰五笔）与 `LICENSES/Apache-2.0.txt`（rime-pinyin-simp），来源登记见 `data/THIRD_PARTY.md`。

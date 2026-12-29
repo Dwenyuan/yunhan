@@ -207,7 +207,7 @@ install(FILES data/schemas/org.yunhan.ibus.gschema.xml
   DESTINATION ${CMAKE_INSTALL_DATADIR}/glib-2.0/schemas)
 install(FILES data/icons/yunhan.svg
   DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
-install(FILES data/THIRD_PARTY.md
+install(FILES data/THIRD_PARTY.md LICENSE NOTICE
   DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/yunhan)
 install(FILES LICENSES/BSD-3-Clause.txt LICENSES/Apache-2.0.txt
   DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/yunhan/LICENSES)

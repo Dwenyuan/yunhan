@@ -43,6 +43,8 @@ install -m644 "$ROOT/LICENSES/"* "$STAGE_DIR/LICENSES/"
 install -m644 "$BUILD_DIR/dict/yunhan.db" "$STAGE_DIR/share/yunhan/dict/yunhan.db"
 install -m755 "$ROOT/scripts/install-user.sh" "$STAGE_DIR/scripts/install-user.sh"
 install -m644 "$ROOT/README.md" "$STAGE_DIR/README.md"
+install -m644 "$ROOT/LICENSE" "$STAGE_DIR/LICENSE"
+install -m644 "$ROOT/NOTICE" "$STAGE_DIR/NOTICE"
 mkdir -p "$RELEASE_DIR"
 tar -C "$RELEASE_DIR" -czf "$RELEASE_DIR/$STAGE_NAME.tar.gz" "$STAGE_NAME"
 echo "   -> $RELEASE_DIR/$STAGE_NAME.tar.gz"
@@ -69,6 +71,8 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   install -m644 "$ROOT/data/icons/yunhan.svg" "$DEB_ROOT/usr/share/icons/hicolor/scalable/apps/"
   install -m644 "$BUILD_DIR/dict/yunhan.db" "$DEB_ROOT/usr/share/yunhan/dict/yunhan.db"
   install -m644 "$ROOT/data/THIRD_PARTY.md" "$DEB_ROOT/usr/share/doc/yunhan/THIRD_PARTY.md"
+  install -m644 "$ROOT/LICENSE" "$DEB_ROOT/usr/share/doc/yunhan/LICENSE"
+  install -m644 "$ROOT/NOTICE" "$DEB_ROOT/usr/share/doc/yunhan/NOTICE"
   install -m644 "$ROOT/LICENSES/"* "$DEB_ROOT/usr/share/doc/yunhan/LICENSES/"
 
   cat > "$DEB_ROOT/DEBIAN/control" <<EOF

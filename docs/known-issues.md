@@ -16,7 +16,7 @@
 | KI-6 | `Preferences` 属性菜单仍是占位，无可视化设置窗口 | 低 | 已完成（2026-12-29） |
 | KI-7 | 真实桌面安装后需重新登录才能让 GNOME 识别新 component | 低 | 已改进（安装脚本改用 systemd 服务） |
 | KI-8 | 演示 GIF / 截图未制作 | 低 | 已完成（2026-12-29） |
-| KI-9 | 项目代码许可证未确定 | 低 | 待决定 |
+| KI-9 | 项目代码许可证未确定 | 低 | 已完成（Apache-2.0，2026-12-29） |
 | KI-10 | 测试覆盖率剩余缺口（整体 85.2%） | 低 | 已完成（95.8%，2026-12-29） |
 | KI-11 | Wine / Electron（Chromium）应用输入法不可用 | 高 | 已完成（2026-12-29） |
 
@@ -95,9 +95,10 @@
 - **生成方式**：在隔离的 `Xvfb :98` + 临时 `dbus-run-session` 中启动独立 `ibus-daemon` 与真实引擎/11 MB 真实词库，使用 IBus GTK3 面板（`/usr/libexec/ibus-ui-gtk3`）和临时 GTK3 演示窗口；用 `xdotool` 注入按键、`import` 截屏，ImageMagick `convert` 将帧序列优化为 GIF。全程未使用真实桌面会话，无用户窗口/隐私内容。
 - **说明**：截图展示的是 IBus GTK3 面板的候选窗，因此能看到五笔编码弱化色；GNOME Shell 50 的候选窗只渲染纯文本（见 KI-2），实际桌面显示为 `你好  wqvb` 纯文本标注。演示窗口脚本仅用于截屏，未纳入仓库。
 
-### KI-9 项目代码许可证
+### KI-9 项目代码许可证（已完成 2026-12-29）
 
-- 第三方词库数据许可已随包分发（`LICENSES/BSD-3-Clause.txt`、`LICENSES/Apache-2.0.txt`）；项目自身代码许可证仍为“待定”，发布前需确定并补 `LICENSE`。
+- **决定**：项目自身代码采用 **Apache License 2.0**，已补充根目录 `LICENSE`（全文）与 `NOTICE`（版权与第三方声明）；第三方词库数据许可继续按 `LICENSES/BSD-3-Clause.txt`（海峰五笔）与 `LICENSES/Apache-2.0.txt`（rime-pinyin-simp）随包分发，来源登记见 `data/THIRD_PARTY.md`。
+- **打包/安装**：`scripts/make-release.sh` 将 `LICENSE`/`NOTICE` 放入 tar.gz 根目录与 deb 的 `/usr/share/doc/yunhan/`；`scripts/install-user.sh` 与 CMake `install` 也安装项目许可文件到用户/系统文档目录。
 
 ### KI-10 覆盖率剩余缺口（已完成 2026-12-29）
 

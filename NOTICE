@@ -1,0 +1,7 @@
+云汉五笔（yunhan）
+Copyright 2026 yunhan contributors
+
+本项目代码依据 Apache License 2.0 授权，许可证全文见 LICENSE。
+
+随包分发的第三方词库与数据来源、版权声明与许可证见 data/THIRD_PARTY.md 与
+LICENSES/（海峰五笔 BSD-3-Clause、rime-pinyin-simp Apache-2.0）。

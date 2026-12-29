@@ -168,6 +168,6 @@ python3 scripts/build_dict.py \
 
 ## 7. 待定事项
 
-- 五笔 86 与拼音词库的具体来源与许可证（在 M1/M2 前确定并写入 `data/THIRD_PARTY.md`）。
+- 五笔 86 与拼音词库的具体来源与许可证已在 `data/THIRD_PARTY.md` 确定（海峰五笔 BSD-3-Clause、rime-pinyin-simp Apache-2.0）。
   - 候选调研结论：五笔 86 选海峰五笔 v10 86 版（BSD-3-Clause，TSV 格式）；拼音选 rime-pinyin-simp（Apache-2.0，带词频）；微软系统词库闭源不可再分发，搜狗/QQ/百度词库受版权限制，均不采用。
 - 是否需要把运行时词库进一步转为二进制内存镜像以缩短首键加载时间（当前方案先用 SQLite 加载，实测超 NFR-3 再优化）。

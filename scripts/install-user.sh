@@ -40,6 +40,12 @@ install -Dm644 "$ROOT/data/icons/yunhan.svg" \
 if [[ -f "$ROOT/data/THIRD_PARTY.md" ]]; then
   install -Dm644 "$ROOT/data/THIRD_PARTY.md" "$DATA_HOME/doc/yunhan/THIRD_PARTY.md"
 fi
+if [[ -f "$ROOT/LICENSE" ]]; then
+  install -Dm644 "$ROOT/LICENSE" "$DATA_HOME/doc/yunhan/LICENSE"
+fi
+if [[ -f "$ROOT/NOTICE" ]]; then
+  install -Dm644 "$ROOT/NOTICE" "$DATA_HOME/doc/yunhan/NOTICE"
+fi
 if [[ -d "$ROOT/LICENSES" ]]; then
   for lic in "$ROOT"/LICENSES/*; do
     [[ -f "$lic" ]] || continue
