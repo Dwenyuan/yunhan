@@ -118,7 +118,7 @@
   - Qt6 Widgets（Wayland）：`wqiy` → `你`、`nihao` → `你好`、`ni` → `悄`、`'ni` → `你`、`nih`+`2` → `你好`、`a`+空格 → `其`（用户词频学习生效）、`Shift_L` 切换（`abc你`）、`Shift_R` 不切换（`你`）。
   - 焦点切换：两个 GTK4 窗口 Alt+Tab；组合到一半切走再切回按空格插入字面空格（确认 focus-out 清空组合）；切换后 Shift_L 切换中/英正常；连续快速 Alt+Tab 10 次后仍正常；第二个窗口同样正常。
   - 候选标注（KI-2）：通过 IBus 信号断言 `UpdateLookupTable` 显示文本与 `IBusAttrList` 前景色/范围，以及 `show-wubi-code` 开/关/再开；GNOME Shell 50 候选窗仅渲染纯文本标注（已核实）。
-- 未完成项：性能/内存实测、`Preferences` 设置窗口、演示素材等统一记录在 `docs/known-issues.md`。
+- 后续事项：性能/内存实测（KI-5）、`Preferences` 设置窗口（KI-6）、演示素材（KI-8）、覆盖率补强（KI-10）均已完成，记录见 `docs/known-issues.md`。
 
 ## 5. 性能与资源验证
 

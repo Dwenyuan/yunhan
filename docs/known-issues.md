@@ -15,9 +15,9 @@
 | KI-5 | 性能与内存指标（P95 < 10 ms、RSS < 100 MB、首键懒加载）未实测 | 中 | 已完成（2026-12-29） |
 | KI-6 | `Preferences` 属性菜单仍是占位，无可视化设置窗口 | 低 | 已完成（2026-12-29） |
 | KI-7 | 真实桌面安装后需重新登录才能让 GNOME 识别新 component | 低 | 已改进（安装脚本改用 systemd 服务） |
-| KI-8 | 演示 GIF / 截图未制作 | 低 | 待补充 |
+| KI-8 | 演示 GIF / 截图未制作 | 低 | 已完成（2026-12-29） |
 | KI-9 | 项目代码许可证未确定 | 低 | 待决定 |
-| KI-10 | 测试覆盖率剩余缺口（整体 85.2%） | 低 | 持续补强 |
+| KI-10 | 测试覆盖率剩余缺口（整体 85.2%） | 低 | 已完成（95.8%，2026-12-29） |
 | KI-11 | Wine / Electron（Chromium）应用输入法不可用 | 高 | 已完成（2026-12-29） |
 
 ## 详细说明
@@ -86,18 +86,41 @@
 - **注意**：仍需确保系统 IBus 服务由 systemd 管理，避免手动 `ibus-daemon --daemonize` 跨会话残留。
 - **XIM 服务**：重启 IBus daemon 会结束旧的 `ibus-x11`，导致 Wine/X11 应用的 XIM 不可用；`install-user.sh` 现会在重启服务后通过 `systemd-run --user --unit=yunhan-ibus-x11 --collect` 重新拉起 `ibus-x11`（带入 `DISPLAY` 与 `XAUTHORITY`），见 KI-11。
 
-### KI-8 演示素材
+### KI-8 演示素材（已完成 2026-12-29）
 
-- 未生成 GIF/截图；可在完成 KI-2 后补一张候选窗与混输演示截图。
+- **产出**（`docs/images/`）：
+  - `mixed-input.png`：输入 `nih` 时的混输候选，五笔 `尿频` 在前，拼音 `你好  wqvb`、`你会  wqiy wfcu`、`你还  wqgi` 等紧跟并显示五笔编码；
+  - `pinyin-annotation.png`：输入 `nihao` 时的单候选 `你好  wqvb`，五笔编码以弱化色显示，空格上屏仅提交 `你好`；
+  - `demo.gif`：完整演示输入 `nihao` 选词上屏 `你好`，再输入 `wqiy` 选词上屏 `你`（1200×700，约 60 KB）。
+- **生成方式**：在隔离的 `Xvfb :98` + 临时 `dbus-run-session` 中启动独立 `ibus-daemon` 与真实引擎/11 MB 真实词库，使用 IBus GTK3 面板（`/usr/libexec/ibus-ui-gtk3`）和临时 GTK3 演示窗口；用 `xdotool` 注入按键、`import` 截屏，ImageMagick `convert` 将帧序列优化为 GIF。全程未使用真实桌面会话，无用户窗口/隐私内容。
+- **说明**：截图展示的是 IBus GTK3 面板的候选窗，因此能看到五笔编码弱化色；GNOME Shell 50 的候选窗只渲染纯文本（见 KI-2），实际桌面显示为 `你好  wqvb` 纯文本标注。演示窗口脚本仅用于截屏，未纳入仓库。
 
 ### KI-9 项目代码许可证
 
 - 第三方词库数据许可已随包分发（`LICENSES/BSD-3-Clause.txt`、`LICENSES/Apache-2.0.txt`）；项目自身代码许可证仍为“待定”，发布前需确定并补 `LICENSE`。
 
-### KI-10 覆盖率剩余缺口
+### KI-10 覆盖率剩余缺口（已完成 2026-12-29）
 
-- 最近一次统计（Debug + `--coverage`，14 项测试）：全仓 `src/` 行覆盖约 **85.2%**；相对偏低：`dict/user_dict.cpp` 81.3%、`engine/state_machine.cpp` 85.2%、`engine/candidate.cpp` 86.3%、`main.cpp` 64.0%。
-- 可继续补：`user_dict` SQLite 错误分支、`state_machine` 边界、真实桌面/更多集成场景。
+- **复测方式**：
+  ```bash
+  cmake -S . -B build-cov -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+    -DCMAKE_CXX_FLAGS="--coverage -O0 -g" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+  cmake --build build-cov
+  ctest --test-dir build-cov -E bench_latency --output-on-failure
+  ```
+  Debug `-O0` 下 `bench_latency` 的延迟阈值不适用，因此覆盖率运行排除该用例（Release 基准仍由正常构建的 CTest 校验）。
+- **最新结果**：全仓 `src/` 行覆盖 **95.8%（1370/1430）**，17/17 覆盖率用例通过（正常 Release 构建共 18 项 CTest）。
+  - 主要文件：`dict/wubi_dict.cpp`、`dict/char_to_wubi.cpp`、`util/log.cpp`、`version.cpp` 100%；`dict/dictionary_service.cpp` 99.2%；`engine/candidate.cpp` 98.6%；`engine/state_machine.cpp` 98.0%；`dict/pinyin_dict.cpp` 98.0%；`engine/shift_detector.cpp` 97.6%；`dict/user_dict.cpp` 96.7%；`util/utf8.cpp` 96.0%；`settings/main.cpp` 92.7%；`ibus/engine.cpp` 93.3%；`config/settings.cpp` 91.8%；`main.cpp` 69.0%。
+- **新增测试**：
+  - `UserDict`：环境变量路径优先级、未知 kind/NULL 行跳过、隐式 load、备份路径被占用失败降级、坏表结构备份重建、独占锁导致 `BEGIN IMMEDIATE` 失败、表被删除导致写入失败后的回滚/重试；
+  - `StateMachine`：上下翻页、小键盘数字、无候选/空缓冲标点、组合中再次 `'`、未处理功能键、释放/修饰键、reset/disable、同值模式切换；
+  - `Candidate` / `ShiftDetector` / `utf8`：空列表/翻页复位、keycode=0 回退 keysym、修饰键自动重复置 dirty、4 字节 UTF-8 与非法前导字节；
+  - `WubiDict` / `CharToWubi` / `DictionaryService`：缺表与 `error=nullptr` 错误分支、NULL 字段、同权文本排序、默认路径优先级、缺 meta/旧 schema 降级、析构自动刷盘；
+  - `PinyinDict`：等长多切分、无效行跳过、缺表错误分支、单前缀切分上限截断；
+  - 新增 `tests/test_engine.cpp`（CMake 拆出 `yunhan-ibus` 静态库供 `yunhan-engine` 与测试共用），直接验证 `enable/disable/reset/finalize`、按键/释放事件、Shift 切换、属性菜单、focus-out 立即刷盘及 user.db 落盘；
+  - `settings_app_smoke` 在 `--check` 下遍历并操作开关/数字框/下拉框校验 GSettings 绑定；新增 `settings_app_missing_schema` 验证缺 schema 时退出码非零；
+  - `test_ibus_integration.py`：防抖 2 秒刷盘（轮询等待 GLib 秒级定时器）、组合中 `reset`、`Preferences` 属性激活（使用临时复制的引擎与假 `yunhan-settings`，不拉起真实 GUI 进程）；设置窗口 smoke 测试通过 `dbus-run-session` 隔离会话总线。
+- **剩余缺口说明**：主要是防御性/不可达分支（如 `recompute` 非组合分支、`state_machine` 尾部默认分支、部分回滚错误路径）、`main.cpp` 的 IBus 连接失败启动分支、30 秒周期刷盘回调与设置窗口缺 schema 时的正常 GUI 分支；后续可按需补强。
 
 ### KI-11 Wine / Electron 应用输入法不可用（已完成 2026-12-29）
 

@@ -12,9 +12,23 @@
 - **可靠的 Shift 中英文切换**：在窗口焦点切换、锁屏解锁后仍保持正确状态
 - 复用 IBus 生态（GTK/Qt/Wayland/XWayland 兼容），不重复实现输入法框架
 
+## 演示
+
+![云汉五笔演示](docs/images/demo.gif)
+
+- 混输候选（`nih`）：五笔 `尿频` 优先，拼音候选附五笔编码，如 `你好  wqvb`、`你会  wqiy wfcu`：
+
+  ![混输候选](docs/images/mixed-input.png)
+
+- 拼音标注（`nihao`）：显示 `你好  wqvb`，空格上屏只提交 `你好`：
+
+  ![拼音候选标注](docs/images/pinyin-annotation.png)
+
+> 截图在隔离的 Xvfb 会话中用真实引擎 + 真实词库 + IBus GTK3 面板录制，因此可见编码弱化色；GNOME Shell 50 候选窗只显示纯文本标注（见 `docs/known-issues.md` KI-2）。
+
 ## 当前阶段
 
-M4 已完成，并完成一轮真实桌面验收（GTK3/GTK4 Wayland、XWayland、gnome-terminal、焦点切换/Shift 通过）。待验证/待修事项见 [docs/known-issues.md](docs/known-issues.md)，后续逐项处理。
+M4 已完成，并完成一轮真实桌面验收（GTK3/GTK4 Wayland、XWayland、gnome-terminal、Qt6、焦点切换/Shift 通过），以及性能基准、GTK4 设置窗口、Wine/Electron 兼容修复与 95.8% 行覆盖率测试补强。剩余待定事项见 [docs/known-issues.md](docs/known-issues.md)。
 
 ## 计划结构
 
