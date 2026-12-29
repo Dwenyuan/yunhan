@@ -2,13 +2,15 @@
 
 面向 Linux 桌面的轻量五笔/拼音输入法，基于 **IBus + C++** 实现。
 
-详细架构设计见 [docs/architecture.md](docs/architecture.md)。
+- 项目主页：<https://github.com/Dwenyuan/yunhan>
+- 下载安装包：[GitHub Releases](https://github.com/Dwenyuan/yunhan/releases)
+- 详细架构设计：[docs/architecture.md](docs/architecture.md)
 
-## 目标
+## 主要特性
 
-- **五笔 86 字形**，词库可更新
+- **五笔 86**：支持全码、简码和前缀候选
 - **五笔拼音混输**：五笔优先，不会拆字时自动回退拼音
-- **拼音候选附带五笔编码**：输入拼音时在候选字旁显示对应的五笔拆法，帮助记忆字形
+- **拼音候选附带五笔编码**：输入拼音时在候选旁显示对应五笔编码，帮助记忆字形；上屏只提交汉字
 - **可靠的 Shift 中英文切换**：在窗口焦点切换、锁屏解锁后仍保持正确状态
 - 复用 IBus 生态（GTK/Qt/Wayland/XWayland 兼容），不重复实现输入法框架
 
@@ -26,29 +28,168 @@
 
 > 截图在隔离的 Xvfb 会话中用真实引擎 + 真实词库 + IBus GTK3 面板录制，因此可见编码弱化色；GNOME Shell 50 候选窗只显示纯文本标注（见 `docs/known-issues.md` KI-2）。
 
-## 当前阶段
+## 安装
 
-M4 已完成，并完成一轮真实桌面验收（GTK3/GTK4 Wayland、XWayland、gnome-terminal、Qt6、焦点切换/Shift 通过），以及性能基准、GTK4 设置窗口、Wine/Electron 兼容修复与 93.7% 行覆盖率测试补强。剩余待定事项见 [docs/known-issues.md](docs/known-issues.md)。
+### 方式一：使用 deb 安装包（Ubuntu / Debian，推荐）
 
-## 计划结构
+从 [Releases](https://github.com/Dwenyuan/yunhan/releases) 下载最新的 `.deb`，例如：
 
-```
-src/            # C++ 引擎实现
-  engine/       # IBus engine：按键处理、候选生成、preedit
-  dict/         # 码表加载（五笔 86 / 拼音 / 词频）
-  config/       # 配置管理
-tests/          # 单元测试
-scripts/        # 词库下载/转换脚本
+```bash
+wget https://github.com/Dwenyuan/yunhan/releases/download/v0.1.0/yunhan_0.1.0_amd64.deb
+sudo apt install ./yunhan_0.1.0_amd64.deb
 ```
 
-## 开发依赖（Ubuntu）
+deb 会安装引擎、词库、图标、设置程序、应用菜单启动项和兼容配置工具。安装后建议注销重新登录一次，然后在系统输入源设置中添加「云汉五笔」。
+
+### 方式二：使用 tar.gz 用户级安装
+
+适合不想安装系统包、或希望装到当前用户目录的情况。下载 tar.gz 后解压并运行安装脚本：
+
+```bash
+wget https://github.com/Dwenyuan/yunhan/releases/download/v0.1.0/yunhan-0.1.0-linux-amd64.tar.gz
+tar -xzf yunhan-0.1.0-linux-amd64.tar.gz
+cd yunhan-0.1.0-linux-amd64
+./scripts/install-user.sh
+```
+
+脚本会安装到 `~/.local/libexec/yunhan/`、`~/.local/share/ibus/component/`、`~/.local/share/yunhan/` 等用户目录，并写入 `~/.config/environment.d/90-yunhan-ibus.conf`。首次安装后需要注销重新登录，让 `IBUS_COMPONENT_PATH` 生效。
+
+> 用户级安装需要系统已有 `ibus`、`python3` 和 GTK4 运行库（Ubuntu 桌面默认已有）；设置窗口需要 GTK4。
+
+### 添加输入源
+
+安装完成后，在 GNOME 设置中启用：
+
+1. 打开 **设置 → 键盘 → 输入源**；
+2. 点击 **+**，搜索并添加 **云汉五笔**；
+3. 用 `Super + Space` 切换到云汉五笔（或点击顶部输入源菜单选择）。
+
+如果列表里暂时没有出现，先注销重新登录，再确认：
+
+```bash
+ibus list-engine | grep yunhan
+```
+
+## 使用方法
+
+### 输入五笔
+
+直接输入五笔 86 编码，例如：
+
+| 输入 | 结果 |
+|---|---|
+| `wqiy` + 空格 | `你` |
+| `wqi` | 显示前缀候选列表 |
+| `zz` + 空格 | 没有候选时上屏原始字母 `zz` |
+
+### 输入拼音 / 混输
+
+可以直接按拼音输入，不需要切换输入方式：
+
+| 输入 | 结果 |
+|---|---|
+| `nihao` + 空格 | `你好` |
+| `nih` | 末尾未完成音节补全，候选包含 `你好` 等 |
+| `'ni` + 空格 | 强制按拼音处理，上屏 `你`（避免被当成五笔编码） |
+
+拼音候选会显示对应五笔编码，例如 `你好  wqvb`；实际提交到应用的内容只有 `你好`。
+
+### 候选操作
+
+| 按键 | 作用 |
+|---|---|
+| 数字键 `1`–`9` | 选择当前页对应候选 |
+| `PageUp` / `PageDown`、方向键上/下 | 翻页 |
+| `Backspace` | 删除最后一位编码 |
+| `Esc` | 取消当前组合，不提交内容 |
+| `Space` | 上屏当前页第一个候选；无候选时上屏原始编码 |
+| `Enter` | 默认上屏第一个候选（可在设置中改为上屏原始字母） |
+| 标点等可打印字符 | 先上屏首候选/原始编码，再输入该标点 |
+
+### Shift 切换中英文
+
+- **左 Shift 单击**：切换中文/英文模式；
+- **右 Shift 单击**：不切换；
+- 长按 Shift 或 `Shift + 字母` 不会误切换；
+- 窗口失焦、重置或解锁后会自动复位按键状态，不会出现 Shift 卡死。
+
+### 打开设置
+
+在应用菜单 / Activities 搜索 **云汉五笔设置** 打开（也可运行 `yunhan-settings`；用户级安装路径为 `~/.local/libexec/yunhan/yunhan-settings`）。
+
+设置窗口支持：
+
+- 每页候选数（5–9）
+- 拼音候选显示五笔编码
+- 左 Shift 行为（切换中/英文或禁用）
+- 焦点切换后保留中/英文状态
+- 回车行为（提交首候选 / 提交原始字母）
+- 调试日志（只记录事件，不记录用户输入内容）
+
+### Electron / Chromium 应用兼容
+
+部分 Chromium/Electron 应用在 GNOME Wayland 下以原生 Wayland 启动时未开启 text-input 协议，需要额外启动参数才能使用输入法。可以：
+
+- 打开 **云汉五笔设置**，在「Electron / Chromium 应用兼容」区域点击 **扫描并配置应用**；
+- 或运行脚本：
+
+```bash
+scripts/configure-app-ime.sh            # 自动扫描并写入用户级 desktop 覆盖
+scripts/configure-app-ime.sh --dry-run  # 只预览，不写入
+scripts/configure-app-ime.sh --restore  # 移除云汉五笔生成的覆盖
+```
+
+脚本会扫描已安装的 desktop 项，根据 Chromium/Electron 运行时特征识别应用（包括 snap/flatpak），在 `~/.local/share/applications/` 写入用户级启动覆盖并注入 Wayland IME 参数。不会修改系统文件；新安装应用后可重新扫描，配置完成后需要完全退出并重新启动对应应用。
+
+## 常见问题
+
+### 输入法列表里找不到云汉五笔
+
+- 用户级安装后请注销重新登录，确保 `IBUS_COMPONENT_PATH` 生效；
+- 检查 `ibus list-engine | grep yunhan`；
+- 确认 GNOME 设置 → 键盘 → 输入源中已添加「云汉五笔」。
+
+### 某些 Electron / Chromium 应用无法输入中文
+
+打开「云汉五笔设置」点击 **扫描并配置应用**，或执行 `scripts/configure-app-ime.sh`，然后完全退出并重新启动对应应用。
+
+### Wine 应用无法输入中文
+
+Wine 依赖 XIM 服务 `ibus-x11`。先确认：
+
+```bash
+pgrep -fa ibus-x11
+DISPLAY=:0 xprop -root XIM_SERVERS
+```
+
+正常情况下应看到 `@server=ibus`。若刚重新安装或重启过 IBus，请重新启动 Wine 应用；重新运行 `scripts/install-user.sh` 也会自动拉起 `ibus-x11`。
+
+### 如何重置用户词频
+
+选词产生的用户词频保存在 `~/.local/share/yunhan/user.db`。关闭相关输入状态后删除该文件，下次启动会重新创建空词库：
+
+```bash
+rm -f ~/.local/share/yunhan/user.db
+```
+
+### 卸载
+
+- deb 安装：`sudo apt remove yunhan`
+- 用户级安装：删除 `~/.local/libexec/yunhan/`、`~/.local/share/ibus/component/yunhan.xml`、`~/.local/share/glib-2.0/schemas/org.yunhan.ibus.gschema.xml`、`~/.local/share/yunhan/`、`~/.local/share/applications/org.yunhan.Settings.desktop` 以及 `~/.config/environment.d/90-yunhan-ibus.conf`，再注销重新登录。
+
+## 从源码构建与测试
+
+### 开发依赖（Ubuntu）
 
 ```bash
 sudo apt install build-essential cmake ninja-build pkg-config \
-  libibus-1.0-dev libglib2.0-dev libsqlite3-dev
+  libibus-1.0-dev libglib2.0-dev libsqlite3-dev \
+  libgtk-4-dev python3
 ```
 
-## 构建与测试
+GTK4 仅用于设置窗口 `yunhan-settings`；没有 GTK4 时仍可构建引擎，只是不生成设置程序。
+
+### 构建与测试
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -56,7 +197,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-## 词库与安装
+### 构建完整词库
 
 词库原始文件不提交仓库，由脚本按 `scripts/fetch_manifest.json` 下载并校验：
 
@@ -69,40 +210,31 @@ python3 scripts/build_dict.py \
   --out build/dict/yunhan.db
 ```
 
-用户级安装（引擎、component、GSettings、词库、图标）：
-
-```bash
-scripts/install-user.sh
-```
-
-安装后需注销重新登录（或确保 `IBUS_COMPONENT_PATH` 包含用户 component 目录），再到系统输入源设置中添加「云汉五笔」。
-
-## 应用兼容配置（Electron / Chromium）
-
-部分 Chromium/Electron 应用在 GNOME Wayland 下以原生 Wayland 启动时未开启 text-input 协议，需要额外启动参数才能使用输入法。可通过以下任一方式处理：
-
-- 在应用菜单/Activities 搜索并打开 **云汉五笔设置**（安装后会在应用菜单生成「云汉五笔设置」启动项；也可运行 `~/.local/libexec/yunhan/yunhan-settings`），在窗口下方「Electron / Chromium 应用兼容」区域点击 **扫描并配置应用**；
-- 或运行脚本：
-
-```bash
-scripts/configure-app-ime.sh            # 自动扫描并写入用户级 desktop 覆盖
-scripts/configure-app-ime.sh --dry-run  # 只预览，不写入
-scripts/configure-app-ime.sh --restore  # 移除云汉五笔生成的覆盖
-```
-
-脚本会扫描系统/用户已安装的 desktop 项，依据 Electron/Chromium 运行时特征（`.pak`、`v8_context_snapshot`、`app.asar` 等）识别应用（包括 snap/flatpak），在 `~/.local/share/applications/` 写入带标记的覆盖并注入 `--ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3`。不修改系统文件；新安装应用后可重新扫描。需要完全退出并重新启动对应应用才生效。
-
-## 发布打包
+### 打包发布
 
 ```bash
 scripts/make-release.sh
 ```
 
 会在 `build/release/` 生成：
-- `yunhan-<version>-linux-<arch>.tar.gz`：含预打包 `yunhan.db`、引擎、component 模板、schema、图标、`scripts/install-user.sh`、`scripts/configure-app-ime.sh/.py`、文档、项目 `LICENSE`/`NOTICE` 与第三方许可；
+
+- `yunhan-<version>-linux-<arch>.tar.gz`：含预打包 `yunhan.db`、引擎、设置程序、component 模板、schema、图标、`scripts/install-user.sh`、`scripts/configure-app-ime.sh/.py`、文档、项目 `LICENSE`/`NOTICE` 与第三方许可；
 - `yunhan_<version>_<arch>.deb`（系统安装到 `/usr/libexec/yunhan/`、`/usr/share/ibus/component/` 等，含 `/usr/share/yunhan/dict/yunhan.db` 与命令 `yunhan-configure-app-ime`）。
 
-第三方词库来源、版本与许可见 `data/THIRD_PARTY.md` 与 `LICENSES/`。
+## 项目结构
+
+```
+src/            # C++ 引擎实现
+  engine/       # 状态机、候选、Shift 检测
+  dict/         # 五笔 86 / 拼音 / 用户词频
+  ibus/         # IBus 引擎适配
+  settings/     # GTK4 设置窗口
+  config/       # GSettings 配置
+tests/          # 单元测试、IBus 集成测试、词库测试
+scripts/        # 词库下载/转换、应用兼容配置、安装与打包脚本
+data/           # 组件模板、schema、图标、测试词库夹具与许可
+docs/           # 架构、设计、测试与已知问题记录
+```
 
 ## 许可
 
