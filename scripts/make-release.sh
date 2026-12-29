@@ -32,6 +32,9 @@ STAGE_DIR="$RELEASE_DIR/$STAGE_NAME"
 rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"/{bin,data/component,data/schemas,data/icons,share/yunhan/dict,scripts,LICENSES}
 install -m755 "$BUILD_DIR/yunhan-engine" "$STAGE_DIR/bin/yunhan-engine"
+if [[ -x "$BUILD_DIR/yunhan-settings" ]]; then
+  install -m755 "$BUILD_DIR/yunhan-settings" "$STAGE_DIR/bin/yunhan-settings"
+fi
 install -m644 "$ROOT/data/component/yunhan.xml.in" "$STAGE_DIR/data/component/yunhan.xml.in"
 install -m644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" "$STAGE_DIR/data/schemas/"
 install -m644 "$ROOT/data/icons/yunhan.svg" "$STAGE_DIR/data/icons/"
@@ -57,6 +60,9 @@ if command -v dpkg-deb >/dev/null 2>&1; then
     "$DEB_ROOT/usr/share/doc/yunhan/LICENSES"
 
   install -m755 "$BUILD_DIR/yunhan-engine" "$DEB_ROOT/usr/libexec/yunhan/yunhan-engine"
+  if [[ -x "$BUILD_DIR/yunhan-settings" ]]; then
+    install -m755 "$BUILD_DIR/yunhan-settings" "$DEB_ROOT/usr/libexec/yunhan/yunhan-settings"
+  fi
   sed "s|@YUNHAN_ENGINE_EXEC@|/usr/libexec/yunhan/yunhan-engine|g; s|@PROJECT_VERSION@|${VERSION}|g" \
     "$ROOT/data/component/yunhan.xml.in" > "$DEB_ROOT/usr/share/ibus/component/yunhan.xml"
   install -m644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" "$DEB_ROOT/usr/share/glib-2.0/schemas/"

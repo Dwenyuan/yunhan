@@ -100,6 +100,7 @@ yunhan/
 ├── src/
 │   ├── main.cpp                 # 进程入口，注册 IBus engine GType
 │   ├── version.{h,cpp}
+│   ├── settings/main.cpp        # GTK4 设置窗口（yunhan-settings）
 │   ├── ibus/
 │   │   └── engine.{h,cpp}       # IBusEngine GObject 子类，信号桥接
 │   ├── engine/

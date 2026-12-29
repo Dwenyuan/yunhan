@@ -308,7 +308,7 @@ class DictionaryService final : public CandidateProvider {
 - 属性菜单：
   - `InputMode`（中/英，可见、可切换）；
   - `ShowWubiCode`：开关（绑定 GSettings `show-wubi-code`）；
-  - `Preferences`：打开设置入口（占位，M4 决定是否做 GUI）。
+  - `Preferences`：启动同目录（或 PATH 中）的 `yunhan-settings` GTK4 设置窗口，绑定全部 GSettings 配置项。
 
 ### 7.3 错误处理
 

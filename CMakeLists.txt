@@ -12,6 +12,7 @@ pkg_check_modules(IBUS REQUIRED IMPORTED_TARGET ibus-1.0)
 pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 pkg_check_modules(SQLITE3 REQUIRED IMPORTED_TARGET sqlite3)
+pkg_check_modules(GTK4 IMPORTED_TARGET gtk4)
 
 if(DEFINED ENGINE_EXEC AND NOT ENGINE_EXEC STREQUAL "")
   set(YUNHAN_ENGINE_EXEC "${ENGINE_EXEC}")
@@ -55,6 +56,18 @@ target_link_libraries(yunhan-engine PRIVATE
 )
 target_compile_options(yunhan-engine PRIVATE -Wall -Wextra -Wpedantic)
 
+if(GTK4_FOUND)
+  add_executable(yunhan-settings src/settings/main.cpp)
+  target_link_libraries(yunhan-settings PRIVATE
+    PkgConfig::GTK4
+    PkgConfig::GLIB
+    PkgConfig::GIO
+  )
+  target_compile_options(yunhan-settings PRIVATE -Wall -Wextra -Wpedantic)
+else()
+  message(WARNING "gtk4 not found; yunhan-settings will not be built")
+endif()
+
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/data/component/yunhan.xml.in
   ${CMAKE_CURRENT_BINARY_DIR}/yunhan.xml
@@ -82,6 +95,10 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
   yunhan_add_test(test_log test_log.cpp)
   yunhan_add_test(test_state_machine test_state_machine.cpp)
 
+  add_executable(bench_latency tests/bench_latency.cpp)
+  target_link_libraries(bench_latency PRIVATE yunhan-core)
+  target_compile_options(bench_latency PRIVATE -Wall -Wextra -Wpedantic)
+
   # GSettings 单测：编译 schema 到构建目录
   set(YUNHAN_TEST_SCHEMA_DIR "")
   find_program(GLIB_COMPILE_SCHEMAS glib-compile-schemas)
@@ -104,6 +121,16 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
       add_test(NAME test_settings_fallback COMMAND test_settings --fallback)
       set_tests_properties(test_settings_fallback PROPERTIES
         ENVIRONMENT "GSETTINGS_SCHEMA_DIR=/nonexistent;GSETTINGS_BACKEND=memory;XDG_DATA_HOME=/nonexistent;XDG_DATA_DIRS=/nonexistent")
+      if(GTK4_FOUND)
+        find_program(XVFB_RUN xvfb-run)
+        if(XVFB_RUN)
+          add_test(NAME settings_app_smoke
+            COMMAND ${XVFB_RUN} -a ${CMAKE_COMMAND} -E env
+              GSETTINGS_SCHEMA_DIR=${YUNHAN_TEST_SCHEMA_DIR}
+              GSETTINGS_BACKEND=memory
+              $<TARGET_FILE:yunhan-settings> --check)
+        endif()
+      endif()
     endif()
   endif()
 
@@ -112,6 +139,9 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
     add_test(NAME build_dict
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_build_dict.py)
   endif()
+
+  add_test(NAME bench_latency
+    COMMAND bench_latency ${CMAKE_CURRENT_BINARY_DIR}/dict/yunhan.db)
 
   # IBus 集成测试需要系统 Python 的 PyGObject/IBus 绑定
   find_program(SYSTEM_PYTHON3 NAMES python3 PATHS /usr/bin NO_DEFAULT_PATH)
@@ -142,6 +172,9 @@ endif()
 
 # --- 安装（系统级；用户级安装用 scripts/install-user.sh） ---
 install(TARGETS yunhan-engine RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(GTK4_FOUND)
+  install(TARGETS yunhan-settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/yunhan.xml
   DESTINATION ${CMAKE_INSTALL_DATADIR}/ibus/component)
 install(FILES data/schemas/org.yunhan.ibus.gschema.xml

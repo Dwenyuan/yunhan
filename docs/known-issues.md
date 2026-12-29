@@ -12,8 +12,8 @@
 | KI-2 | 候选窗显示（五笔编码弱化色、`show-wubi-code` 视觉）真实桌面未人工核对 | 中 | 已完成（2026-12-29） |
 | KI-3 | Qt 应用真实桌面验收未完成（本机无 Qt 示例/绑定） | 中 | 已完成（2026-12-29） |
 | KI-4 | 锁屏解锁后 `Shift_L` 验收未执行 | 中 | 已完成（用户手动验证 2026-12-29） |
-| KI-5 | 性能与内存指标（P95 < 10 ms、RSS < 100 MB、首键懒加载）未实测 | 中 | 待测试 |
-| KI-6 | `Preferences` 属性菜单仍是占位，无可视化设置窗口 | 低 | 待实现/可选 |
+| KI-5 | 性能与内存指标（P95 < 10 ms、RSS < 100 MB、首键懒加载）未实测 | 中 | 已完成（2026-12-29） |
+| KI-6 | `Preferences` 属性菜单仍是占位，无可视化设置窗口 | 低 | 已完成（2026-12-29） |
 | KI-7 | 真实桌面安装后需重新登录才能让 GNOME 识别新 component | 低 | 已改进（安装脚本改用 systemd 服务） |
 | KI-8 | 演示 GIF / 截图未制作 | 低 | 待补充 |
 | KI-9 | 项目代码许可证未确定 | 低 | 待决定 |
@@ -61,15 +61,22 @@
 - **锁屏密码框**：锁屏条目是否启用 IBus/中文由 GNOME Shell 与当前输入源决定；理想上密码框应强制英文/数字直通。当前引擎尚未处理 IBus `SetContentType` 的 `purpose=PASSWORD` 来强制英文，可作为后续可选优化（需要实测 GNOME 锁屏是否传入该 purpose）。
 - **状态**：原始验收项完成；强制密码框英文作为新可选需求未纳入当前修复。
 
-### KI-5 性能与内存实测
+### KI-5 性能与内存实测（已完成 2026-12-29）
 
-- **现状**：`docs/test-plan.md` 第 5 节的 P95 按键延迟、加载完整词库后的 RSS、首键懒加载耗时尚未实测。
-- **待做**：补充简单基准（可基于 `DictionaryService` + `StateMachine` 的 C++ 微基准）并记录结果到测试计划。
+- **基准程序**：`tests/bench_latency.cpp`（目标 `bench_latency`，已接入 CTest），加载真实 11 MB `yunhan.db`（五笔 193,680 条 + 拼音 65,125 条），通过 `StateMachine::on_key` 模拟 8 组典型输入序列（`wqiy`、`wqi`、`nihao`、`nih`、`zhongguo`、`a`、`'ni`、翻页共 5,700 次按键），统计单次按键耗时与 `/proc/self/status` 内存。
+- **实测结果（Release，2026-12-29）**：
+  - 首次懒加载：`219.62 ms`（`ensure_loaded()`，只发生在第一次输入）
+  - 按键延迟：P50 `0.022 ms`、P95 `4.210 ms`、P99 `4.898 ms`、Max `6.042 ms`（NFR-1 目标 ≤ 10 ms，通过）
+  - 内存：加载后 RSS `70.8 MB`、压测后 `71.1 MB`、峰值 `71.1 MB`（NFR-2 目标 < 100 MB，通过）
+- **门禁**：`bench_latency` 超过阈值（P95 > 10 ms 或峰值 RSS > 100 MB）返回非零；真实词库不存在时自动跳过。
+- **说明**：首次加载 220 ms 为一次性成本，不影响 `ibus-daemon` 拉起；如需进一步降低首键延迟可后续做异步/内存镜像优化（当前满足 NFR-3）。
 
-### KI-6 设置入口与设置窗口
+### KI-6 设置入口与设置窗口（已完成 2026-12-29）
 
-- **现状**：`Preferences` 属性菜单只记录 `preferences_activate` 事件，无实际动作；GTK 设置窗口未实现。
-- **待做**：做一个轻量 GTK 设置窗口（或调用 `gsettings`/既有工具），绑定 `page-size`、`show-wubi-code`、`enter-action`、`left-shift-action`、`remember-input-mode`、`debug-log`；或明确从菜单移除该项。
+- **实现**：新增独立 GTK4 设置程序 `yunhan-settings`（`src/settings/main.cpp`），在 `Preferences` 属性菜单激活时由引擎按同目录（或 PATH）查找并以 `g_spawn_async` 启动。
+- **绑定配置项**（写入 `org.yunhan.ibus` GSettings）：`page-size`（5–9 数字框）、`show-wubi-code`（开关）、`left-shift-action`（下拉）、`remember-input-mode`（开关）、`enter-action`（下拉）、`debug-log`（开关）。
+- **构建/打包**：GTK4 存在时由 CMake 构建并安装；`install-user.sh`、`scripts/make-release.sh` 的 tar.gz/deb 均包含 `yunhan-settings`。
+- **测试**：`settings_app_smoke` 在 `xvfb-run` 下以 `--check` 构建完整窗口并校验 schema 绑定（16 项测试全过）。
 
 ### KI-7 首次安装体验（已改进）
 

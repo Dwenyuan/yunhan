@@ -22,6 +22,11 @@ COMPONENT_DIR="$DATA_HOME/ibus/component"
 SYSTEM_COMPONENT_DIR="/usr/share/ibus/component"
 
 install -Dm755 "$ENGINE_SRC" "$ENGINE_EXEC"
+if [[ -x "$ROOT/bin/yunhan-settings" ]]; then
+  install -Dm755 "$ROOT/bin/yunhan-settings" "$ENGINE_DIR/yunhan-settings"
+elif [[ -x "$BUILD_DIR/yunhan-settings" ]]; then
+  install -Dm755 "$BUILD_DIR/yunhan-settings" "$ENGINE_DIR/yunhan-settings"
+fi
 install -Dm644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" \
   "$DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
 if command -v glib-compile-schemas >/dev/null 2>&1; then

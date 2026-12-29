@@ -40,6 +40,39 @@ YunhanEngineImpl* impl_of(YunhanEngine* self) {
   return static_cast<YunhanEngineImpl*>(self->impl);
 }
 
+void launch_settings() {
+  GError* error = nullptr;
+  gchar* exe = g_file_read_link("/proc/self/exe", &error);
+  if (exe == nullptr) {
+    if (error != nullptr) g_error_free(error);
+    yunhan::log_event("preferences_not_found");
+    return;
+  }
+  gchar* dir = g_path_get_dirname(exe);
+  gchar* settings_path = g_build_filename(dir, "yunhan-settings", nullptr);
+  g_free(dir);
+  g_free(exe);
+  if (!g_file_test(settings_path, G_FILE_TEST_IS_EXECUTABLE)) {
+    g_free(settings_path);
+    settings_path = g_find_program_in_path("yunhan-settings");
+  }
+  if (settings_path == nullptr) {
+    yunhan::log_event("preferences_not_found");
+    return;
+  }
+  gchar* argv[] = {settings_path, nullptr};
+  error = nullptr;
+  const gboolean spawned = g_spawn_async(nullptr, argv, nullptr, G_SPAWN_DEFAULT, nullptr,
+                                         nullptr, nullptr, &error);
+  if (!spawned) {
+    if (error != nullptr) g_error_free(error);
+    yunhan::log_event("preferences_spawn_failed");
+  } else {
+    yunhan::log_event("preferences_launched");
+  }
+  g_free(settings_path);
+}
+
 void update_preedit(IBusEngine* engine, YunhanEngineImpl* impl,
                     const yunhan::CompositionResult& result) {
   if (result.preedit.empty()) {
@@ -258,7 +291,7 @@ void yunhan_engine_property_activate(IBusEngine* engine, const gchar* prop_name,
     update_properties(engine, impl);
     update_ui(engine, impl);
   } else if (g_strcmp0(prop_name, "Preferences") == 0) {
-    yunhan::log_event("preferences_activate");
+    launch_settings();
   }
 }
 

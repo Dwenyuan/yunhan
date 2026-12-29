@@ -91,7 +91,7 @@
 ### FR-8 配置与属性菜单
 
 - GSettings schema `org.yunhan.ibus`，键与默认值见 `docs/detailed-design.md` 第 9 节。
-- IBus 属性菜单提供：中/英文状态、显示五笔编码开关、设置入口。
+- IBus 属性菜单提供：中/英文状态、显示五笔编码开关、设置入口（打开独立 GTK4 设置窗口 `yunhan-settings`）。
 - 配置变更立即生效（无须重启引擎）。
 
 ### FR-9 用户词频
