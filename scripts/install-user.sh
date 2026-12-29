@@ -69,13 +69,39 @@ cat > "$CONFIG_HOME/environment.d/90-yunhan-ibus.conf" <<EOF
 IBUS_COMPONENT_PATH=$COMPONENT_PATH
 EOF
 
+# 重启 IBus daemon 会连带结束旧的 ibus-x11（XIM 服务）；Wine/X11 应用依赖
+# XIM_SERVERS=@server=ibus，因此重启后需要重新拉起 ibus-x11。
+start_ibus_x11() {
+  local xim="/usr/libexec/ibus-x11"
+  [[ -x "$xim" ]] || return 0
+  local disp xauth
+  disp="$(systemctl --user show-environment 2>/dev/null | sed -n 's/^DISPLAY=//p' || true)"
+  disp="${disp:-${DISPLAY:-}}"
+  [[ -n "$disp" ]] || return 0
+  xauth="$(systemctl --user show-environment 2>/dev/null | sed -n 's/^XAUTHORITY=//p' || true)"
+  xauth="${xauth:-${XAUTHORITY:-}}"
+  if [[ -z "$xauth" ]]; then
+    xauth="$(ls -1t "/run/user/$(id -u)"/.mutter-Xwaylandauth.* 2>/dev/null | head -n1 || true)"
+  fi
+  if command -v systemd-run >/dev/null 2>&1; then
+    systemctl --user stop yunhan-ibus-x11.service >/dev/null 2>&1 || true
+    local args=(--user --unit=yunhan-ibus-x11 --collect "--setenv=DISPLAY=$disp")
+    [[ -n "$xauth" ]] && args+=("--setenv=XAUTHORITY=$xauth")
+    systemd-run "${args[@]}" "$xim" --kill-daemon >/dev/null 2>&1 || true
+  else
+    (DISPLAY="$disp" XAUTHORITY="$xauth" nohup "$xim" --kill-daemon >/dev/null 2>&1 &) || true
+  fi
+}
+
 # 优先通过 systemd 的 GNOME IBus 会话服务生效，避免手动 daemon 跨注销残留。
 if command -v systemctl >/dev/null 2>&1 && \
    systemctl --user list-unit-files 2>/dev/null | grep -q '^org.freedesktop.IBus.session.GNOME.service'; then
   systemctl --user set-environment IBUS_COMPONENT_PATH="$COMPONENT_PATH" 2>/dev/null || true
   systemctl --user restart org.freedesktop.IBus.session.GNOME.service >/dev/null 2>&1 || true
+  start_ibus_x11
 elif command -v ibus >/dev/null 2>&1; then
   IBUS_COMPONENT_PATH="$COMPONENT_PATH" ibus restart >/dev/null 2>&1 || true
+  start_ibus_x11
 fi
 
 echo "已安装云汉五笔到用户目录："
@@ -84,4 +110,6 @@ echo "  component: $COMPONENT_DIR/yunhan.xml"
 echo "  schema:    $DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
 echo "  词库:      $DATA_HOME/yunhan/dict/yunhan.db"
 echo "  IBUS_COMPONENT_PATH 已写入 $CONFIG_HOME/environment.d/90-yunhan-ibus.conf"
+echo "  Wine/XIM: 已尝试启动 ibus-x11（XIM 服务）"
+echo "  Electron/Chromium: 可运行 scripts/configure-app-ime.sh 为常见应用注入 Wayland IME 参数"
 echo "若当前会话未生效，请注销重新登录后运行 ibus list-engine 确认 yunhan 可见。"

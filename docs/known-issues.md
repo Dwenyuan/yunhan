@@ -18,6 +18,7 @@
 | KI-8 | 演示 GIF / 截图未制作 | 低 | 待补充 |
 | KI-9 | 项目代码许可证未确定 | 低 | 待决定 |
 | KI-10 | 测试覆盖率剩余缺口（整体 85.2%） | 低 | 持续补强 |
+| KI-11 | Wine / Electron（Chromium）应用输入法不可用 | 高 | 已完成（2026-12-29） |
 
 ## 详细说明
 
@@ -83,6 +84,7 @@
 - **现状**：IBus 1.5.34 默认不扫描用户 component 目录，`install-user.sh` 写入 `~/.config/environment.d/90-yunhan-ibus.conf` 后需要注销重新登录；重新登录后还应在 GNOME 设置 → 键盘 → 输入源中添加「云汉五笔」。真实桌面验收时临时用带 `IBUS_COMPONENT_PATH` 的 `ibus-daemon --cache=refresh` 启动，测试后已还原用户输入源。
 - **已改进**：`install-user.sh` 不再调用 `ibus restart`（可能留下跨注销存活的手动 daemon，导致新会话 `org.freedesktop.IBus.session.GNOME.service` 报“已有 ibus-daemon”失败），改为在 GNOME 环境下通过 `systemctl --user set-environment` + 重启 `org.freedesktop.IBus.session.GNOME.service` 生效；无 systemd 环境才回退 `ibus restart`。
 - **注意**：仍需确保系统 IBus 服务由 systemd 管理，避免手动 `ibus-daemon --daemonize` 跨会话残留。
+- **XIM 服务**：重启 IBus daemon 会结束旧的 `ibus-x11`，导致 Wine/X11 应用的 XIM 不可用；`install-user.sh` 现会在重启服务后通过 `systemd-run --user --unit=yunhan-ibus-x11 --collect` 重新拉起 `ibus-x11`（带入 `DISPLAY` 与 `XAUTHORITY`），见 KI-11。
 
 ### KI-8 演示素材
 
@@ -96,3 +98,11 @@
 
 - 最近一次统计（Debug + `--coverage`，14 项测试）：全仓 `src/` 行覆盖约 **85.2%**；相对偏低：`dict/user_dict.cpp` 81.3%、`engine/state_machine.cpp` 85.2%、`engine/candidate.cpp` 86.3%、`main.cpp` 64.0%。
 - 可继续补：`user_dict` SQLite 错误分支、`state_machine` 边界、真实桌面/更多集成场景。
+
+### KI-11 Wine / Electron 应用输入法不可用（已完成 2026-12-29）
+
+- **现象**：Wine 程序（如企业微信）和 Electron/Chromium 程序（Edge、QQ、Obsidian、嘉立创 EDA、微信内置浏览器等）无法使用云汉五笔；其他 GTK/Qt 应用正常。
+- **原因与修复**：
+  1. **Wine / XWayland（XIM）**：Wine 通过 XIM 协议接入输入法，依赖 X11 上运行 `ibus-x11` 且 `XIM_SERVERS=@server=ibus`。GNOME 登录时由 `/etc/xdg/Xwayland-session.d/10-ibus-x11` 启动 `ibus-x11 &`；但安装脚本重启 `org.freedesktop.IBus.session.GNOME.service` 会令旧 `ibus-x11` 随 daemon 一起退出，此后 XIM 服务消失。修复：`scripts/install-user.sh` 在重启 IBus 服务后调用 `start_ibus_x11()`，通过用户级 transient systemd 单元 `yunhan-ibus-x11.service` 启动 `/usr/libexec/ibus-x11 --kill-daemon`，显式传入当前会话的 `DISPLAY` 与 `XAUTHORITY`。当前会话已重新拉起，`xprop -root XIM_SERVERS` 输出 `@server=ibus`；修复前已启动的 Wine 程序需重启一次以重新连接 XIM。
+  2. **Electron / Chromium（Wayland text-input）**：这些应用在 GNOME Wayland 下默认以原生 Wayland 运行但未开启 IME，IBus 收不到按键。需为其启动参数加上 `--ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3`（`text-input-v3` 自 Chromium 129 起支持，GNOME/Mutter 仅实现 v3 协议）。新增 `scripts/configure-app-ime.sh`，自动为用户目录下已安装的 Edge、QQ、Obsidian（snap）、嘉立创 EDA 写入 `~/.local/share/applications/*.desktop` 覆盖并注入上述参数；已在本机执行，需从应用菜单重新启动这些程序生效。
+- **说明**：微信主程序为 Qt，使用 `QT_IM_MODULE=ibus`（会话环境已设置）由 IBus 接入；`WeChatAppEx`（微信内置 Chromium 运行时）由其主程序拉起且不转发 IME 参数，属于微信上游启动参数限制；若仅微信内置浏览器/小程序页面仍不可用，需等待微信支持或改用 XWayland 运行微信。
