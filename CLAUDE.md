@@ -9,10 +9,11 @@
 - 详细设计：`docs/detailed-design.md`
 - 词库格式：`docs/data-format.md`
 - 测试计划：`docs/test-plan.md`
+- 已知问题与待修事项：`docs/known-issues.md`
 
 ## 当前状态
 
-M4 已完成：M0–M3 全部能力 + 发布打包（`scripts/make-release.sh` 生成预打包词库的 tar.gz/deb）、第三方许可随包分发、真实词库 E2E 测试与覆盖率补强（`ibus/engine.cpp` 优雅退出后计入统计）。
+M4 已完成并做过一轮真实桌面验收（2026-12-29，GTK3/GTK4 Wayland、XWayland、gnome-terminal、焦点切换/Shift 均通过；Qt、锁屏解锁、候选窗视觉与性能实测待补）。后续待修事项见 `docs/known-issues.md`，逐项处理。
 
 ## 核心约束
 

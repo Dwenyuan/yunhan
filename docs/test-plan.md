@@ -91,16 +91,31 @@
 
 ## 4. 手工验收 checklist（M4 前）
 
-- [ ] GTK4 应用、Qt 应用、终端、XWayland 应用均可正常输入与上屏。
-- [ ] 切换窗口焦点后单按 Shift_L 可切换中/英（重复 10 次，含快速切换）。
-- [ ] 锁屏解锁后单按 Shift_L 可切换中/英。
-- [ ] Shift_R 单按不触发任何切换；长按 Shift 不误触发；Shift+字母正常。
-- [ ] 五笔 86 码表输入正确；拼音自动回退生效；前导 `'` 强制拼音。
-- [ ] 拼音候选显示五笔编码；开关 `show-wubi-code` 后即时更新；上屏文本不含编码。
-- [ ] 翻页/数字选择/回车行为/标点放行/Escape/Backspace 均符合 FR-6。
-- [ ] 选词后重新输入，候选顺序体现用户词频；重启后在 `user.db` 中可见计数。
-- [ ] 词库缺失、`user.db` 损坏时引擎不崩溃。
-- [ ] 检查日志文件：不包含输入字母、缓冲、候选或上屏文本。
+- [x] GTK3/GTK4 Wayland 应用正常输入与上屏（2026-12-29 实测，见 4.1）。
+- [x] XWayland 应用正常输入与上屏（GTK3 `GDK_BACKEND=x11` 实测）。
+- [x] 终端应用正常输入与上屏（gnome-terminal Wayland 实测）。
+- [ ] Qt 应用正常输入与上屏（本机无 Qt 示例程序/绑定，待验证；见 `docs/known-issues.md` KI-3）。
+- [x] 切换窗口焦点后单按 Shift_L 可切换中/英（两个 GTK4 窗口 Alt+Tab，含连续快速切换 10 次）。
+- [ ] 锁屏解锁后单按 Shift_L 可切换中/英（待手动验证；见 KI-4）。
+- [x] Shift_R 单按不触发任何切换；Shift+字母正常；模拟重复 Shift 按下只切换一次。
+- [x] 五笔 86 码表输入正确；拼音自动回退生效；前导 `'` 强制拼音。
+- [ ] 拼音候选显示五笔编码的**视觉**效果（弱化颜色、`show-wubi-code` 开关即时更新）需人工核对；`display_text`/`commit_text` 分离与标注文本已由单测/集成测试覆盖（见 KI-2）。
+- [x] 翻页/数字选择/回车行为/标点放行/Backspace 符合 FR-6；Escape 由状态机单测覆盖，真实桌面未单独验证。
+- [x] 选词后重新输入候选顺序体现用户词频；`user.db` 计数与持久化由单测/IBus 集成测试覆盖。
+- [x] 词库缺失、`user.db` 损坏时引擎不崩溃（单测覆盖）。
+- [x] 日志不包含输入字母、缓冲、候选或上屏文本（代码审查 + `test_log`）。
+
+### 4.1 真实桌面验收记录（2026-12-29）
+
+- 环境：Ubuntu GNOME Wayland（5120×2880），IBus 1.5.34-rc2，真实 11 MB `yunhan.db`（五笔 193,680 条 + 拼音 65,125 条），用户级安装（`~/.local/libexec/yunhan/` + `~/.local/share/ibus/component/yunhan.xml` + `~/.config/environment.d/90-yunhan-ibus.conf`）。
+- 方式：`ibus-daemon --panel disable --cache=refresh` 带 `IBUS_COMPONENT_PATH` 启动；`ibus engine yunhan` 切到引擎；用真实 GTK/终端窗口 + `ydotool` 输入，读取控件内容/文件验证；测试后已恢复原引擎 `table:wubi-haifeng86` 与原 GNOME 输入源列表。
+- 通过项：
+  - GTK3 Wayland：五笔、拼音回退、前导 `'`、混排顺序（`nih`+4 → 你好）、数字选词、翻页、标点放行、无候选原样上屏、Backspace、Shift_L/Shift_R 行为、Shift+字母、模拟重复 Shift、`gsettings enter-action` 即时生效。
+  - GTK4 Wayland：`wqiy` + 空格 → `你`。
+  - XWayland（GTK3 `GDK_BACKEND=x11`）：`wqiy` + 空格 → `你`。
+  - 终端（gnome-terminal Wayland）：`wqiy` → `你`，`nihao` → `你好`。
+  - 焦点切换：两个 GTK4 窗口 Alt+Tab；组合到一半切走再切回按空格插入字面空格（确认 focus-out 清空组合）；切换后 Shift_L 切换中/英正常；连续快速 Alt+Tab 10 次后仍正常；第二个窗口同样正常。
+- 未完成项：Qt 应用、锁屏解锁后 Shift、候选窗视觉/弱化色核对、性能/内存实测，以及 `Preferences` 设置窗口等后续事项统一记录在 `docs/known-issues.md`。
 
 ## 5. 性能与资源验证
 

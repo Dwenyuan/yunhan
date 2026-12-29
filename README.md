@@ -14,7 +14,7 @@
 
 ## 当前阶段
 
-M4 已完成：M0–M3 能力 + 发布打包（预打包词库的 tar.gz/deb）、第三方许可随包分发、真实词库端到端测试与覆盖率补强。
+M4 已完成，并完成一轮真实桌面验收（GTK3/GTK4 Wayland、XWayland、gnome-terminal、焦点切换/Shift 通过）。待验证/待修事项见 [docs/known-issues.md](docs/known-issues.md)，后续逐项处理。
 
 ## 计划结构
 
