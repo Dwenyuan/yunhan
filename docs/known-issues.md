@@ -17,7 +17,7 @@
 | KI-7 | 真实桌面安装后需重新登录才能让 GNOME 识别新 component | 低 | 已改进（安装脚本改用 systemd 服务） |
 | KI-8 | 演示 GIF / 截图未制作 | 低 | 已完成（2026-12-29） |
 | KI-9 | 项目代码许可证未确定 | 低 | 已完成（Apache-2.0，2026-12-29） |
-| KI-10 | 测试覆盖率剩余缺口（整体 85.2%） | 低 | 已完成（95.8%，2026-12-29） |
+| KI-10 | 测试覆盖率剩余缺口（整体 85.2%） | 低 | 已完成（93.7%，2026-12-29） |
 | KI-11 | Wine / Electron（Chromium）应用输入法不可用 | 高 | 已完成（2026-12-29） |
 
 ## 详细说明
@@ -110,8 +110,8 @@
   ctest --test-dir build-cov -E bench_latency --output-on-failure
   ```
   Debug `-O0` 下 `bench_latency` 的延迟阈值不适用，因此覆盖率运行排除该用例（Release 基准仍由正常构建的 CTest 校验）。
-- **最新结果**：全仓 `src/` 行覆盖 **95.8%（1370/1430）**，17/17 覆盖率用例通过（正常 Release 构建共 18 项 CTest）。
-  - 主要文件：`dict/wubi_dict.cpp`、`dict/char_to_wubi.cpp`、`util/log.cpp`、`version.cpp` 100%；`dict/dictionary_service.cpp` 99.2%；`engine/candidate.cpp` 98.6%；`engine/state_machine.cpp` 98.0%；`dict/pinyin_dict.cpp` 98.0%；`engine/shift_detector.cpp` 97.6%；`dict/user_dict.cpp` 96.7%；`util/utf8.cpp` 96.0%；`settings/main.cpp` 92.7%；`ibus/engine.cpp` 93.3%；`config/settings.cpp` 91.8%；`main.cpp` 69.0%。
+- **最新结果**：全仓 `src/` 行覆盖 **93.7%（1434/1531）**，18/18 覆盖率用例通过（正常 Release 构建共 19 项 CTest）。
+  - 主要文件：`dict/wubi_dict.cpp`、`dict/char_to_wubi.cpp`、`util/log.cpp`、`version.cpp` 100%；`dict/dictionary_service.cpp` 99.2%；`engine/candidate.cpp` 98.6%；`engine/state_machine.cpp` 98.0%；`dict/pinyin_dict.cpp` 98.0%；`engine/shift_detector.cpp` 97.6%；`dict/user_dict.cpp` 96.7%；`util/utf8.cpp` 96.0%；`settings/main.cpp` 82.1%（新增应用兼容扫描 GUI）；`ibus/engine.cpp` 93.3%；`config/settings.cpp` 91.8%；`main.cpp` 69.0%。
 - **新增测试**：
   - `UserDict`：环境变量路径优先级、未知 kind/NULL 行跳过、隐式 load、备份路径被占用失败降级、坏表结构备份重建、独占锁导致 `BEGIN IMMEDIATE` 失败、表被删除导致写入失败后的回滚/重试；
   - `StateMachine`：上下翻页、小键盘数字、无候选/空缓冲标点、组合中再次 `'`、未处理功能键、释放/修饰键、reset/disable、同值模式切换；
@@ -120,7 +120,7 @@
   - `PinyinDict`：等长多切分、无效行跳过、缺表错误分支、单前缀切分上限截断；
   - 新增 `tests/test_engine.cpp`（CMake 拆出 `yunhan-ibus` 静态库供 `yunhan-engine` 与测试共用），直接验证 `enable/disable/reset/finalize`、按键/释放事件、Shift 切换、属性菜单、focus-out 立即刷盘及 user.db 落盘；
   - `settings_app_smoke` 在 `--check` 下遍历并操作开关/数字框/下拉框校验 GSettings 绑定；新增 `settings_app_missing_schema` 验证缺 schema 时退出码非零；
-  - `test_ibus_integration.py`：防抖 2 秒刷盘（轮询等待 GLib 秒级定时器）、组合中 `reset`、`Preferences` 属性激活（使用临时复制的引擎与假 `yunhan-settings`，不拉起真实 GUI 进程）；设置窗口 smoke 测试通过 `dbus-run-session` 隔离会话总线。
+  - `test_ibus_integration.py`：防抖 2 秒刷盘（轮询等待 GLib 秒级定时器）、组合中 `reset`、`Preferences` 属性激活（使用临时复制的引擎与假 `yunhan-settings`，不拉起真实 GUI 进程）；设置窗口 smoke 测试通过 `dbus-run-session` 隔离会话总线，并模拟点击「扫描并配置应用」按钮校验状态更新；新增 `test_configure_app_ime.py` 覆盖自动扫描、snap/flatpak、Flutter 防误判、幂等、恢复与旧版覆盖迁移。
 - **剩余缺口说明**：主要是防御性/不可达分支（如 `recompute` 非组合分支、`state_machine` 尾部默认分支、部分回滚错误路径）、`main.cpp` 的 IBus 连接失败启动分支、30 秒周期刷盘回调与设置窗口缺 schema 时的正常 GUI 分支；后续可按需补强。
 
 ### KI-11 Wine / Electron 应用输入法不可用（已完成 2026-12-29）
@@ -128,5 +128,8 @@
 - **现象**：Wine 程序（如企业微信）和 Electron/Chromium 程序（Edge、QQ、Obsidian、嘉立创 EDA、微信内置浏览器等）无法使用云汉五笔；其他 GTK/Qt 应用正常。
 - **原因与修复**：
   1. **Wine / XWayland（XIM）**：Wine 通过 XIM 协议接入输入法，依赖 X11 上运行 `ibus-x11` 且 `XIM_SERVERS=@server=ibus`。GNOME 登录时由 `/etc/xdg/Xwayland-session.d/10-ibus-x11` 启动 `ibus-x11 &`；但安装脚本重启 `org.freedesktop.IBus.session.GNOME.service` 会令旧 `ibus-x11` 随 daemon 一起退出，此后 XIM 服务消失。修复：`scripts/install-user.sh` 在重启 IBus 服务后调用 `start_ibus_x11()`，通过用户级 transient systemd 单元 `yunhan-ibus-x11.service` 启动 `/usr/libexec/ibus-x11 --kill-daemon`，显式传入当前会话的 `DISPLAY` 与 `XAUTHORITY`。当前会话已重新拉起，`xprop -root XIM_SERVERS` 输出 `@server=ibus`；修复前已启动的 Wine 程序需重启一次以重新连接 XIM。
-  2. **Electron / Chromium（Wayland text-input）**：这些应用在 GNOME Wayland 下默认以原生 Wayland 运行但未开启 IME，IBus 收不到按键。需为其启动参数加上 `--ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3`（`text-input-v3` 自 Chromium 129 起支持，GNOME/Mutter 仅实现 v3 协议）。新增 `scripts/configure-app-ime.sh`，自动为用户目录下已安装的 Edge、QQ、Obsidian（snap）、嘉立创 EDA 写入 `~/.local/share/applications/*.desktop` 覆盖并注入上述参数；已在本机执行，需从应用菜单重新启动这些程序生效。
+  2. **Electron / Chromium（Wayland text-input）**：这些应用在 GNOME Wayland 下默认以原生 Wayland 运行但未开启 IME，IBus 收不到按键。需为其启动参数加上 `--ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3`（`text-input-v3` 自 Chromium 129 起支持，GNOME/Mutter 仅实现 v3 协议）。
+     - **自动扫描**：`scripts/configure-app-ime.py`（`scripts/configure-app-ime.sh` 为兼容入口）扫描 `XDG_DATA_DIRS`、snap、flatpak 的 desktop 项，依据 `resources.pak`/`v8_context_snapshot.bin`/`chrome_100_percent.pak`/`app.asar` 等特征识别 Electron/Chromium（避免把同样带 `icudtl.dat` 的 Flutter 应用误判），在 `~/.local/share/applications/` 写入带标记的用户级覆盖并注入参数；不修改系统文件。支持 `--dry-run`、`--restore`、`--json` 和 `--force`。当前本机扫描 128 个桌面项，识别并配置 Edge、QQ、Obsidian、嘉立创 EDA 4 个应用；重复运行幂等。
+     - **GUI 入口**：`yunhan-settings` 新增「Electron / Chromium 应用兼容」区域和「扫描并配置应用」按钮，点击后调用上述脚本并在窗口内显示扫描/配置结果；新安装应用后再次点击扫描即可。
+     - **注意事项**：`NoDisplay=true`/`Hidden=true` 的辅助桌面项（如 `WeChatAppEx`）不处理；用户已有自定义 desktop 覆盖默认跳过（`--force` 可覆盖）；Flatpak/Snap 沙箱中若无法读取应用目录可能需要手动处理。
 - **说明**：微信主程序为 Qt，使用 `QT_IM_MODULE=ibus`（会话环境已设置）由 IBus 接入；`WeChatAppEx`（微信内置 Chromium 运行时）由其主程序拉起且不转发 IME 参数，属于微信上游启动参数限制；若仅微信内置浏览器/小程序页面仍不可用，需等待微信支持或改用 XWayland 运行微信。

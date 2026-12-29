@@ -8,3 +8,5 @@ compile_commands.json
 .DS_Store
 .codegraph/
 data/raw/
+__pycache__/
+*.pyc

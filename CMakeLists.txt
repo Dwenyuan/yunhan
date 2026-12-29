@@ -146,6 +146,8 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
             COMMAND ${_settings_launcher} ${CMAKE_COMMAND} -E env
               GSETTINGS_SCHEMA_DIR=${YUNHAN_TEST_SCHEMA_DIR}
               GSETTINGS_BACKEND=memory
+              YUNHAN_CHECK_SCAN=1
+              YUNHAN_CONFIGURE_APP_IME=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/fake-configure-app-ime.sh
               $<TARGET_FILE:yunhan-settings> --check)
           add_test(NAME settings_app_missing_schema
             COMMAND ${_settings_launcher} ${CMAKE_COMMAND} -E env
@@ -164,6 +166,8 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
   if(Python3_FOUND)
     add_test(NAME build_dict
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_build_dict.py)
+    add_test(NAME configure_app_ime
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_configure_app_ime.py)
   endif()
 
   add_test(NAME bench_latency
@@ -201,6 +205,11 @@ install(TARGETS yunhan-engine RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(GTK4_FOUND)
   install(TARGETS yunhan-settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
+install(PROGRAMS scripts/configure-app-ime.py
+  DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/yunhan)
+install(PROGRAMS scripts/configure-app-ime.py
+  DESTINATION ${CMAKE_INSTALL_BINDIR}
+  RENAME yunhan-configure-app-ime)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/yunhan.xml
   DESTINATION ${CMAKE_INSTALL_DATADIR}/ibus/component)
 install(FILES data/schemas/org.yunhan.ibus.gschema.xml

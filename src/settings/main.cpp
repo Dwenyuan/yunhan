@@ -7,6 +7,8 @@ namespace {
 
 constexpr const char* kSchemaId = "org.yunhan.ibus";
 
+void on_configure_apps_clicked(GtkButton* button, gpointer user_data);
+
 struct DropdownBinding {
   GSettings* settings = nullptr;
   const char* key = nullptr;
@@ -120,7 +122,7 @@ GSettings* create_settings() {
 GtkWidget* build_window(GtkApplication* app, GSettings* settings) {
   GtkWidget* window = gtk_application_window_new(app);
   gtk_window_set_title(GTK_WINDOW(window), "云汉五笔设置");
-  gtk_window_set_default_size(GTK_WINDOW(window), 460, 360);
+  gtk_window_set_default_size(GTK_WINDOW(window), 540, 580);
 
   GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
   gtk_widget_set_margin_top(box, 18);
@@ -150,6 +152,40 @@ GtkWidget* build_window(GtkApplication* app, GSettings* settings) {
 
   add_switch(box, settings, "debug-log", "调试日志（不记录输入内容）");
 
+  GtkWidget* separator = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+  gtk_widget_set_margin_top(separator, 10);
+  gtk_widget_set_margin_bottom(separator, 6);
+  gtk_box_append(GTK_BOX(box), separator);
+
+  GtkWidget* compat_title = gtk_label_new("Electron / Chromium 应用兼容");
+  gtk_widget_add_css_class(compat_title, "title-5");
+  gtk_label_set_xalign(GTK_LABEL(compat_title), 0.0f);
+  gtk_box_append(GTK_BOX(box), compat_title);
+
+  GtkWidget* compat_desc = gtk_label_new(
+      "部分 Electron/Chromium 应用在 GNOME Wayland 下需要额外启动参数才能使用输入法。"
+      "点击扫描本机已安装应用；只写入当前用户的桌面项覆盖，不修改系统文件。");
+  gtk_label_set_wrap(GTK_LABEL(compat_desc), TRUE);
+  gtk_label_set_xalign(GTK_LABEL(compat_desc), 0.0f);
+  gtk_widget_add_css_class(compat_desc, "dim-label");
+  gtk_box_append(GTK_BOX(box), compat_desc);
+
+  GtkWidget* scan_button = gtk_button_new_with_label("扫描并配置应用");
+  gtk_widget_set_halign(scan_button, GTK_ALIGN_START);
+  gtk_widget_set_margin_top(scan_button, 4);
+  g_signal_connect(scan_button, "clicked", G_CALLBACK(on_configure_apps_clicked), nullptr);
+  g_object_set_data(G_OBJECT(window), "scan-button", scan_button);
+  gtk_box_append(GTK_BOX(box), scan_button);
+
+  GtkWidget* app_status = gtk_label_new(
+      "提示：新安装 Chromium/Electron 应用后可再次点击扫描；应用需完全退出后重新启动才生效。");
+  gtk_label_set_wrap(GTK_LABEL(app_status), TRUE);
+  gtk_label_set_xalign(GTK_LABEL(app_status), 0.0f);
+  gtk_label_set_selectable(GTK_LABEL(app_status), TRUE);
+  gtk_widget_add_css_class(app_status, "dim-label");
+  g_object_set_data(G_OBJECT(window), "app-status-label", app_status);
+  gtk_box_append(GTK_BOX(box), app_status);
+
   gtk_window_set_child(GTK_WINDOW(window), box);
   g_object_set_data_full(G_OBJECT(window), "settings", settings, g_object_unref);
   return window;
@@ -176,6 +212,14 @@ bool exercise_check_bindings(GtkWidget* window, GSettings* settings) {
   collect_widgets_by_type(window, GTK_TYPE_DROP_DOWN, dropdowns);
   if (switches.size() != 3 || spins.size() != 1 || dropdowns.size() != 2) {
     return false;
+  }
+  if (g_getenv("YUNHAN_CHECK_SCAN") != nullptr) {
+    GtkWidget* scan_button = GTK_WIDGET(g_object_get_data(G_OBJECT(window), "scan-button"));
+    GtkWidget* status = GTK_WIDGET(g_object_get_data(G_OBJECT(window), "app-status-label"));
+    if (scan_button == nullptr || status == nullptr) return false;
+    g_signal_emit_by_name(scan_button, "clicked");
+    const gchar* text = gtk_label_get_text(GTK_LABEL(status));
+    if (text == nullptr || std::strstr(text, "演示应用") == nullptr) return false;
   }
   static const char* const switch_keys[] = {
       "show-wubi-code", "remember-input-mode", "debug-log"};
@@ -208,6 +252,98 @@ bool exercise_check_bindings(GtkWidget* window, GSettings* settings) {
     if (!restored) return false;
   }
   return true;
+}
+
+
+gchar* find_configure_helper() {
+  const gchar* override = g_getenv("YUNHAN_CONFIGURE_APP_IME");
+  if (override != nullptr && *override != '\0' &&
+      g_file_test(override, G_FILE_TEST_IS_EXECUTABLE)) {
+    return g_strdup(override);
+  }
+  GError* error = nullptr;
+  gchar* exe = g_file_read_link("/proc/self/exe", &error);
+  if (exe == nullptr) {
+    if (error != nullptr) g_error_free(error);
+  } else {
+    gchar* dir = g_path_get_dirname(exe);
+    gchar* candidates[] = {
+        g_build_filename(dir, "configure-app-ime.py", nullptr),
+        g_build_filename(dir, "configure-app-ime.sh", nullptr),
+        g_build_filename(dir, "..", "libexec", "yunhan", "configure-app-ime.py", nullptr),
+        g_build_filename(dir, "..", "share", "yunhan", "configure-app-ime.py", nullptr),
+        nullptr,
+    };
+    gchar* found = nullptr;
+    for (int i = 0; candidates[i] != nullptr; ++i) {
+      if (found == nullptr && g_file_test(candidates[i], G_FILE_TEST_IS_EXECUTABLE)) {
+        found = g_strdup(candidates[i]);
+      }
+      g_free(candidates[i]);
+    }
+    g_free(dir);
+    g_free(exe);
+    if (found != nullptr) return found;
+  }
+  return g_find_program_in_path("yunhan-configure-app-ime");
+}
+
+void on_configure_apps_clicked(GtkButton* button, gpointer /*user_data*/) {
+  GtkRoot* root = gtk_widget_get_root(GTK_WIDGET(button));
+  GtkWidget* status = root != nullptr
+                          ? GTK_WIDGET(g_object_get_data(G_OBJECT(root), "app-status-label"))
+                          : nullptr;
+  gchar* helper = find_configure_helper();
+  if (helper == nullptr) {
+    if (status != nullptr) {
+      gtk_label_set_text(GTK_LABEL(status),
+                         "未找到 configure-app-ime 脚本，请重新安装云汉五笔。");
+    }
+    return;
+  }
+  if (status != nullptr) {
+    gtk_label_set_text(GTK_LABEL(status), "正在扫描已安装应用…");
+  }
+  GError* error = nullptr;
+  GSubprocess* proc = g_subprocess_new(
+      static_cast<GSubprocessFlags>(G_SUBPROCESS_FLAGS_STDOUT_PIPE |
+                                    G_SUBPROCESS_FLAGS_STDERR_PIPE),
+      &error, helper, nullptr);
+  g_free(helper);
+  if (proc == nullptr) {
+    if (status != nullptr) {
+      gchar* message = g_strdup_printf("启动扫描程序失败：%s",
+                                       error != nullptr ? error->message : "unknown");
+      gtk_label_set_text(GTK_LABEL(status), message);
+      g_free(message);
+    }
+    if (error != nullptr) g_error_free(error);
+    return;
+  }
+  gchar* stdout_buf = nullptr;
+  gchar* stderr_buf = nullptr;
+  const gboolean communicated = g_subprocess_communicate_utf8(
+      proc, nullptr, nullptr, &stdout_buf, &stderr_buf, &error);
+  const gboolean ok = communicated != FALSE && g_subprocess_get_if_exited(proc) != FALSE &&
+                      g_subprocess_get_exit_status(proc) == 0;
+  if (status != nullptr) {
+    if (ok && stdout_buf != nullptr && *stdout_buf != '\0') {
+      gchar* trimmed = g_strstrip(g_strdup(stdout_buf));
+      gtk_label_set_text(GTK_LABEL(status), trimmed);
+      g_free(trimmed);
+    } else {
+      const gchar* detail = (stderr_buf != nullptr && *stderr_buf != '\0')
+                                ? stderr_buf
+                                : (error != nullptr ? error->message : "扫描失败");
+      gchar* message = g_strdup_printf("扫描失败：%s", detail);
+      gtk_label_set_text(GTK_LABEL(status), message);
+      g_free(message);
+    }
+  }
+  if (error != nullptr) g_error_free(error);
+  g_free(stdout_buf);
+  g_free(stderr_buf);
+  g_object_unref(proc);
 }
 
 struct AppState {

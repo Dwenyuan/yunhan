@@ -42,6 +42,8 @@ install -m644 "$ROOT/data/THIRD_PARTY.md" "$STAGE_DIR/data/THIRD_PARTY.md"
 install -m644 "$ROOT/LICENSES/"* "$STAGE_DIR/LICENSES/"
 install -m644 "$BUILD_DIR/dict/yunhan.db" "$STAGE_DIR/share/yunhan/dict/yunhan.db"
 install -m755 "$ROOT/scripts/install-user.sh" "$STAGE_DIR/scripts/install-user.sh"
+install -m755 "$ROOT/scripts/configure-app-ime.sh" "$STAGE_DIR/scripts/configure-app-ime.sh"
+install -m644 "$ROOT/scripts/configure-app-ime.py" "$STAGE_DIR/scripts/configure-app-ime.py"
 install -m644 "$ROOT/README.md" "$STAGE_DIR/README.md"
 install -m644 "$ROOT/LICENSE" "$STAGE_DIR/LICENSE"
 install -m644 "$ROOT/NOTICE" "$STAGE_DIR/NOTICE"
@@ -54,6 +56,7 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   DEB_ROOT="$RELEASE_DIR/debroot"
   rm -rf "$DEB_ROOT"
   mkdir -p "$DEB_ROOT/DEBIAN" \
+    "$DEB_ROOT/usr/bin" \
     "$DEB_ROOT/usr/libexec/yunhan" \
     "$DEB_ROOT/usr/share/ibus/component" \
     "$DEB_ROOT/usr/share/glib-2.0/schemas" \
@@ -65,6 +68,8 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   if [[ -x "$BUILD_DIR/yunhan-settings" ]]; then
     install -m755 "$BUILD_DIR/yunhan-settings" "$DEB_ROOT/usr/libexec/yunhan/yunhan-settings"
   fi
+  install -m755 "$ROOT/scripts/configure-app-ime.py" "$DEB_ROOT/usr/libexec/yunhan/configure-app-ime.py"
+  install -m755 "$ROOT/scripts/configure-app-ime.py" "$DEB_ROOT/usr/bin/yunhan-configure-app-ime"
   sed "s|@YUNHAN_ENGINE_EXEC@|/usr/libexec/yunhan/yunhan-engine|g; s|@PROJECT_VERSION@|${VERSION}|g" \
     "$ROOT/data/component/yunhan.xml.in" > "$DEB_ROOT/usr/share/ibus/component/yunhan.xml"
   install -m644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" "$DEB_ROOT/usr/share/glib-2.0/schemas/"
@@ -82,7 +87,7 @@ Section: utils
 Priority: optional
 Architecture: ${ARCH}
 Maintainer: yunhan contributors <yunhan@example.invalid>
-Depends: ibus, libibus-1.0-5, libglib2.0-0t64 | libglib2.0-0, libsqlite3-0
+Depends: ibus, libibus-1.0-5, libglib2.0-0t64 | libglib2.0-0, libsqlite3-0, python3
 Description: 云汉五笔 IBus 输入法（五笔 86 + 拼音混输）
 EOF
   cat > "$DEB_ROOT/DEBIAN/postinst" <<'EOF'

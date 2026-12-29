@@ -27,6 +27,8 @@ if [[ -x "$ROOT/bin/yunhan-settings" ]]; then
 elif [[ -x "$BUILD_DIR/yunhan-settings" ]]; then
   install -Dm755 "$BUILD_DIR/yunhan-settings" "$ENGINE_DIR/yunhan-settings"
 fi
+install -Dm755 "$ROOT/scripts/configure-app-ime.py" "$ENGINE_DIR/configure-app-ime.py"
+install -Dm755 "$ROOT/scripts/configure-app-ime.sh" "$ENGINE_DIR/configure-app-ime.sh"
 install -Dm644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" \
   "$DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
 if command -v glib-compile-schemas >/dev/null 2>&1; then
@@ -117,5 +119,5 @@ echo "  schema:    $DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
 echo "  词库:      $DATA_HOME/yunhan/dict/yunhan.db"
 echo "  IBUS_COMPONENT_PATH 已写入 $CONFIG_HOME/environment.d/90-yunhan-ibus.conf"
 echo "  Wine/XIM: 已尝试启动 ibus-x11（XIM 服务）"
-echo "  Electron/Chromium: 可运行 scripts/configure-app-ime.sh 为常见应用注入 Wayland IME 参数"
+echo "  Electron/Chromium: 可在设置窗口点击「扫描并配置应用」，或运行 $ENGINE_DIR/configure-app-ime.sh"
 echo "若当前会话未生效，请注销重新登录后运行 ibus list-engine 确认 yunhan 可见。"

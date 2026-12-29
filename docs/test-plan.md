@@ -79,6 +79,7 @@
 - 非法编码（`z`、超长、非小写）、重复主键取最大权重、缺音节等校验规则各自有失败用例，退出码非零。
 - `fetch_dicts.py`：SHA256 不匹配时退出非零且不保留临时文件（使用本地 `file://` 夹具或 mock）。
 - 确定性：同一输入两次构建得到完全相同的表内容。
+- `configure-app-ime.py` 扫描测试：临时 desktop 项与假 Electron 目录、Flutter 不误判、snap/flatpak、幂等、用户自定义跳过、`--dry-run`、`--restore`、旧版覆盖迁移。
 
 ## 3. 集成测试
 

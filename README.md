@@ -28,7 +28,7 @@
 
 ## 当前阶段
 
-M4 已完成，并完成一轮真实桌面验收（GTK3/GTK4 Wayland、XWayland、gnome-terminal、Qt6、焦点切换/Shift 通过），以及性能基准、GTK4 设置窗口、Wine/Electron 兼容修复与 95.8% 行覆盖率测试补强。剩余待定事项见 [docs/known-issues.md](docs/known-issues.md)。
+M4 已完成，并完成一轮真实桌面验收（GTK3/GTK4 Wayland、XWayland、gnome-terminal、Qt6、焦点切换/Shift 通过），以及性能基准、GTK4 设置窗口、Wine/Electron 兼容修复与 93.7% 行覆盖率测试补强。剩余待定事项见 [docs/known-issues.md](docs/known-issues.md)。
 
 ## 计划结构
 
@@ -77,6 +77,21 @@ scripts/install-user.sh
 
 安装后需注销重新登录（或确保 `IBUS_COMPONENT_PATH` 包含用户 component 目录），再到系统输入源设置中添加「云汉五笔」。
 
+## 应用兼容配置（Electron / Chromium）
+
+部分 Chromium/Electron 应用在 GNOME Wayland 下以原生 Wayland 启动时未开启 text-input 协议，需要额外启动参数才能使用输入法。可通过以下任一方式处理：
+
+- 打开 `yunhan-settings` 设置窗口，在「Electron / Chromium 应用兼容」区域点击 **扫描并配置应用**；
+- 或运行脚本：
+
+```bash
+scripts/configure-app-ime.sh            # 自动扫描并写入用户级 desktop 覆盖
+scripts/configure-app-ime.sh --dry-run  # 只预览，不写入
+scripts/configure-app-ime.sh --restore  # 移除云汉五笔生成的覆盖
+```
+
+脚本会扫描系统/用户已安装的 desktop 项，依据 Electron/Chromium 运行时特征（`.pak`、`v8_context_snapshot`、`app.asar` 等）识别应用（包括 snap/flatpak），在 `~/.local/share/applications/` 写入带标记的覆盖并注入 `--ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3`。不修改系统文件；新安装应用后可重新扫描。需要完全退出并重新启动对应应用才生效。
+
 ## 发布打包
 
 ```bash
@@ -84,8 +99,8 @@ scripts/make-release.sh
 ```
 
 会在 `build/release/` 生成：
-- `yunhan-<version>-linux-<arch>.tar.gz`：含预打包 `yunhan.db`、引擎、component 模板、schema、图标、`scripts/install-user.sh`、文档、项目 `LICENSE`/`NOTICE` 与第三方许可；
-- `yunhan_<version>_<arch>.deb`（系统安装到 `/usr/libexec/yunhan/`、`/usr/share/ibus/component/` 等，含 `/usr/share/yunhan/dict/yunhan.db`）。
+- `yunhan-<version>-linux-<arch>.tar.gz`：含预打包 `yunhan.db`、引擎、component 模板、schema、图标、`scripts/install-user.sh`、`scripts/configure-app-ime.sh/.py`、文档、项目 `LICENSE`/`NOTICE` 与第三方许可；
+- `yunhan_<version>_<arch>.deb`（系统安装到 `/usr/libexec/yunhan/`、`/usr/share/ibus/component/` 等，含 `/usr/share/yunhan/dict/yunhan.db` 与命令 `yunhan-configure-app-ime`）。
 
 第三方词库来源、版本与许可见 `data/THIRD_PARTY.md` 与 `LICENSES/`。
 
