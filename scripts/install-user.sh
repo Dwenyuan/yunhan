@@ -37,6 +37,14 @@ fi
 
 install -Dm644 "$ROOT/data/icons/yunhan.svg" \
   "$DATA_HOME/icons/hicolor/scalable/apps/yunhan.svg"
+if [[ -x "$ENGINE_DIR/yunhan-settings" && -f "$ROOT/data/yunhan-settings.desktop.in" ]]; then
+  mkdir -p "$DATA_HOME/applications"
+  sed "s|@YUNHAN_SETTINGS_EXEC@|$ENGINE_DIR/yunhan-settings|g" \
+    "$ROOT/data/yunhan-settings.desktop.in" > "$DATA_HOME/applications/yunhan-settings.desktop"
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$DATA_HOME/applications" >/dev/null 2>&1 || true
+  fi
+fi
 
 # 文档与第三方许可
 if [[ -f "$ROOT/data/THIRD_PARTY.md" ]]; then
@@ -119,5 +127,6 @@ echo "  schema:    $DATA_HOME/glib-2.0/schemas/org.yunhan.ibus.gschema.xml"
 echo "  词库:      $DATA_HOME/yunhan/dict/yunhan.db"
 echo "  IBUS_COMPONENT_PATH 已写入 $CONFIG_HOME/environment.d/90-yunhan-ibus.conf"
 echo "  Wine/XIM: 已尝试启动 ibus-x11（XIM 服务）"
-echo "  Electron/Chromium: 可在设置窗口点击「扫描并配置应用」，或运行 $ENGINE_DIR/configure-app-ime.sh"
+echo "  设置窗口:  应用菜单搜索「云汉五笔设置」，或运行 $ENGINE_DIR/yunhan-settings"
+echo "  Electron/Chromium: 在设置窗口点击「扫描并配置应用」，或运行 $ENGINE_DIR/configure-app-ime.sh"
 echo "若当前会话未生效，请注销重新登录后运行 ibus list-engine 确认 yunhan 可见。"

@@ -69,6 +69,12 @@ if(GTK4_FOUND)
     PkgConfig::GIO
   )
   target_compile_options(yunhan-settings PRIVATE -Wall -Wextra -Wpedantic)
+  set(YUNHAN_SETTINGS_EXEC "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/yunhan-settings")
+  configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/data/yunhan-settings.desktop.in
+    ${CMAKE_CURRENT_BINARY_DIR}/yunhan-settings.desktop
+    @ONLY
+  )
 else()
   message(WARNING "gtk4 not found; yunhan-settings will not be built")
 endif()
@@ -204,6 +210,8 @@ endif()
 install(TARGETS yunhan-engine RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(GTK4_FOUND)
   install(TARGETS yunhan-settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/yunhan-settings.desktop
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 endif()
 install(PROGRAMS scripts/configure-app-ime.py
   DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/yunhan)

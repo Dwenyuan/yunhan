@@ -39,6 +39,7 @@ install -m644 "$ROOT/data/component/yunhan.xml.in" "$STAGE_DIR/data/component/yu
 install -m644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" "$STAGE_DIR/data/schemas/"
 install -m644 "$ROOT/data/icons/yunhan.svg" "$STAGE_DIR/data/icons/"
 install -m644 "$ROOT/data/THIRD_PARTY.md" "$STAGE_DIR/data/THIRD_PARTY.md"
+install -m644 "$ROOT/data/yunhan-settings.desktop.in" "$STAGE_DIR/data/yunhan-settings.desktop.in"
 install -m644 "$ROOT/LICENSES/"* "$STAGE_DIR/LICENSES/"
 install -m644 "$BUILD_DIR/dict/yunhan.db" "$STAGE_DIR/share/yunhan/dict/yunhan.db"
 install -m755 "$ROOT/scripts/install-user.sh" "$STAGE_DIR/scripts/install-user.sh"
@@ -58,6 +59,7 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   mkdir -p "$DEB_ROOT/DEBIAN" \
     "$DEB_ROOT/usr/bin" \
     "$DEB_ROOT/usr/libexec/yunhan" \
+    "$DEB_ROOT/usr/share/applications" \
     "$DEB_ROOT/usr/share/ibus/component" \
     "$DEB_ROOT/usr/share/glib-2.0/schemas" \
     "$DEB_ROOT/usr/share/icons/hicolor/scalable/apps" \
@@ -74,6 +76,10 @@ if command -v dpkg-deb >/dev/null 2>&1; then
     "$ROOT/data/component/yunhan.xml.in" > "$DEB_ROOT/usr/share/ibus/component/yunhan.xml"
   install -m644 "$ROOT/data/schemas/org.yunhan.ibus.gschema.xml" "$DEB_ROOT/usr/share/glib-2.0/schemas/"
   install -m644 "$ROOT/data/icons/yunhan.svg" "$DEB_ROOT/usr/share/icons/hicolor/scalable/apps/"
+  if [[ -x "$BUILD_DIR/yunhan-settings" ]]; then
+    sed "s|@YUNHAN_SETTINGS_EXEC@|/usr/libexec/yunhan/yunhan-settings|g" \
+      "$ROOT/data/yunhan-settings.desktop.in" > "$DEB_ROOT/usr/share/applications/yunhan-settings.desktop"
+  fi
   install -m644 "$BUILD_DIR/dict/yunhan.db" "$DEB_ROOT/usr/share/yunhan/dict/yunhan.db"
   install -m644 "$ROOT/data/THIRD_PARTY.md" "$DEB_ROOT/usr/share/doc/yunhan/THIRD_PARTY.md"
   install -m644 "$ROOT/LICENSE" "$DEB_ROOT/usr/share/doc/yunhan/LICENSE"
@@ -98,6 +104,9 @@ if command -v glib-compile-schemas >/dev/null 2>&1; then
 fi
 if command -v ibus >/dev/null 2>&1; then
   ibus restart >/dev/null 2>&1 || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi
 exit 0
 EOF

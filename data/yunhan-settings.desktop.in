@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=云汉五笔设置
+Name[en]=Yunhan Wubi Settings
+Comment=配置云汉五笔输入法及 Electron/Chromium 应用兼容
+Exec=@YUNHAN_SETTINGS_EXEC@
+Icon=yunhan
+Terminal=false
+Categories=Settings;
+Keywords=ibus;wubi;input;ime;五笔;输入法;
+StartupNotify=true

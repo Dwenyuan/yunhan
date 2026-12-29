@@ -81,7 +81,7 @@ scripts/install-user.sh
 
 部分 Chromium/Electron 应用在 GNOME Wayland 下以原生 Wayland 启动时未开启 text-input 协议，需要额外启动参数才能使用输入法。可通过以下任一方式处理：
 
-- 打开 `yunhan-settings` 设置窗口，在「Electron / Chromium 应用兼容」区域点击 **扫描并配置应用**；
+- 在应用菜单/Activities 搜索并打开 **云汉五笔设置**（安装后会在应用菜单生成「云汉五笔设置」启动项；也可运行 `~/.local/libexec/yunhan/yunhan-settings`），在窗口下方「Electron / Chromium 应用兼容」区域点击 **扫描并配置应用**；
 - 或运行脚本：
 
 ```bash
