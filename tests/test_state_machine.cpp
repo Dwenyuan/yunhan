@@ -341,5 +341,96 @@ int main() {
     YH_EXPECT_EQ(sm.result().candidates.candidate_at(1)->display_text, std::string("尼  nxw"));
   }
 
+
+  // 13. 翻页 Up、小键盘数字、标点无候选、空缓冲标点、未处理按键
+  {
+    FakeProvider provider;
+    std::vector<Candidate> many;
+    for (int i = 0; i < 12; ++i) {
+      many.push_back(make_candidate("字" + std::to_string(i), "a"));
+    }
+    provider.wubi["a"] = many;
+    StateMachine sm(provider);
+    Settings cfg;
+    std::vector<std::string> commits;
+    CommitCallback commit = [&](std::string s) { commits.push_back(std::move(s)); };
+    type_string(sm, cfg, commit, "a");
+    YH_EXPECT_TRUE(sm.on_key(keypress(ks::kDown), cfg, commit));
+    YH_EXPECT_EQ(sm.result().candidates.page(), std::size_t{1});
+    YH_EXPECT_TRUE(sm.on_key(keypress(ks::kUp), cfg, commit));
+    YH_EXPECT_EQ(sm.result().candidates.page(), std::size_t{0});
+    YH_EXPECT_TRUE(sm.on_key(keypress(ks::kDown), cfg, commit));
+    // 小键盘 KP_2(0xffb2) 选择当前页第 2 项（总第 11 项）
+    YH_EXPECT_TRUE(sm.on_key(keypress(0xffb2), cfg, commit));
+    YH_EXPECT_EQ(commits.back(), std::string("字10"));
+
+    // 无候选时标点：先提交原始缓冲再放行
+    commits.clear();
+    type_string(sm, cfg, commit, "zz");
+    YH_EXPECT_TRUE(!sm.on_key(keypress('.', '.'), cfg, commit));
+    YH_EXPECT_EQ(commits.size(), std::size_t{1});
+    YH_EXPECT_EQ(commits[0], std::string("zz"));
+    YH_EXPECT_EQ(sm.state(), State::Idle);
+
+    // 空缓冲（强制拼音）时标点直接清空并放行
+    commits.clear();
+    YH_EXPECT_TRUE(sm.on_key(keypress('\'', '\''), cfg, commit));
+    YH_EXPECT_EQ(sm.result().preedit, std::string("'"));
+    YH_EXPECT_TRUE(!sm.on_key(keypress('.', '.'), cfg, commit));
+    YH_EXPECT_TRUE(commits.empty());
+    YH_EXPECT_EQ(sm.state(), State::Idle);
+
+    // 组合中再次按 ' 不改变状态
+    YH_EXPECT_TRUE(sm.on_key(keypress('\'', '\''), cfg, commit));
+    YH_EXPECT_TRUE(sm.on_key(keypress('\'', '\''), cfg, commit));
+    YH_EXPECT_EQ(sm.state(), State::Composing);
+    YH_EXPECT_EQ(sm.result().preedit, std::string("'"));
+
+    // 可打印字符处理前的未处理功能键：消费且不改缓冲
+    type_string(sm, cfg, commit, "ni");
+    YH_EXPECT_TRUE(sm.on_key(keypress(0xffbe), cfg, commit));
+    YH_EXPECT_EQ(sm.result().preedit, std::string("'ni"));
+  }
+
+  // 14. 释放事件、修饰键、reset/disable 与同值模式切换
+  {
+    FakeProvider provider;
+    provider.wubi["wq"] = {make_candidate("你", "wq")};
+    StateMachine sm(provider);
+    Settings cfg;
+    CommitCallback commit = [](std::string) {};
+    type_string(sm, cfg, commit, "wq");
+
+    KeyEvent release_q;
+    release_q.type = KeyEventType::Release;
+    release_q.keysym = 'q';
+    release_q.keycode = 24;
+    YH_EXPECT_TRUE(!sm.on_key(release_q, cfg, commit));
+    YH_EXPECT_EQ(sm.result().preedit, std::string("wq"));
+
+    YH_EXPECT_TRUE(!sm.on_key(keypress(ks::kControl_L), cfg, commit));
+    YH_EXPECT_TRUE(!sm.on_key(keypress(ks::kAlt_L), cfg, commit));
+    YH_EXPECT_EQ(sm.result().preedit, std::string("wq"));
+
+    sm.on_reset();
+    YH_EXPECT_EQ(sm.state(), State::Idle);
+    YH_EXPECT_TRUE(sm.result().preedit.empty());
+    type_string(sm, cfg, commit, "wq");
+    sm.on_disable();
+    YH_EXPECT_EQ(sm.state(), State::Idle);
+    YH_EXPECT_TRUE(sm.result().preedit.empty());
+
+    // 已是中文时重复设置不重置状态；非组合状态重算设置安全
+    sm.set_chinese_mode(true);
+    type_string(sm, cfg, commit, "wq");
+    YH_EXPECT_EQ(sm.state(), State::Composing);
+    YH_EXPECT_TRUE(sm.result().preedit == "wq");
+    sm.on_settings_changed(cfg);
+    YH_EXPECT_EQ(sm.result().preedit, std::string("wq"));
+    sm.on_reset();
+    sm.on_settings_changed(cfg);
+    YH_EXPECT_EQ(sm.state(), State::Idle);
+  }
+
   return yunhan::test::summary("state_machine");
 }

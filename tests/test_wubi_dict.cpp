@@ -1,11 +1,13 @@
 #include <sqlite3.h>
 
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "dict/char_to_wubi.h"
 #include "dict/dictionary_service.h"
+#include "dict/user_dict.h"
 #include "dict/wubi_dict.h"
 #include "test_framework.h"
 
@@ -66,6 +68,33 @@ bool build_fixture_db(const std::filesystem::path& path) {
   sqlite3_close(db);
   return ok;
 }
+
+struct ScopedEnv {
+  std::string name;
+  bool had = false;
+  std::string old;
+
+  explicit ScopedEnv(const char* key) : name(key) {
+    if (const char* value = std::getenv(key); value != nullptr) {
+      had = true;
+      old = value;
+    }
+  }
+  ~ScopedEnv() {
+    if (had) {
+      setenv(name.c_str(), old.c_str(), 1);
+    } else {
+      unsetenv(name.c_str());
+    }
+  }
+  void set(const char* value) {
+    if (value != nullptr) {
+      setenv(name.c_str(), value, 1);
+    } else {
+      unsetenv(name.c_str());
+    }
+  }
+};
 
 }  // namespace
 
@@ -192,6 +221,145 @@ int main() {
     YH_EXPECT_EQ(q[0]->text, std::string("甲"));
     YH_EXPECT_EQ(q[1]->text, std::string("乙"));
     std::filesystem::remove(rank_path);
+  }
+
+
+  // WubiDict / CharToWubi 错误分支（缺表、error 为空）
+  {
+    const auto bad_path = temp_db_path("wubi_bad_schema");
+    std::filesystem::remove(bad_path);
+    sqlite3* rw = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(bad_path.c_str(), &rw) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(rw, "CREATE TABLE unrelated(x INTEGER);"));
+    sqlite3_close(rw);
+
+    sqlite3* ro = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open_v2(bad_path.c_str(), &ro, SQLITE_OPEN_READONLY, nullptr) ==
+                   SQLITE_OK);
+    WubiDict bad_wubi;
+    std::string err;
+    YH_EXPECT_TRUE(!bad_wubi.load(ro, &err));
+    YH_EXPECT_TRUE(!err.empty());
+    YH_EXPECT_TRUE(!bad_wubi.load(ro, nullptr));
+    CharToWubi bad_char;
+    err.clear();
+    YH_EXPECT_TRUE(!bad_char.load(ro, &err));
+    YH_EXPECT_TRUE(!err.empty());
+    YH_EXPECT_TRUE(!bad_char.load(ro, nullptr));
+    sqlite3_close(ro);
+    std::filesystem::remove(bad_path);
+  }
+
+  // NULL 字段跳过、精确组同权按文本排序
+  {
+    const auto null_path = temp_db_path("wubi_null_rows");
+    std::filesystem::remove(null_path);
+    sqlite3* db2 = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(null_path.c_str(), &db2) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(db2, R"SQL(
+      CREATE TABLE wubi_entries (code TEXT, text TEXT, weight INTEGER, freq INTEGER);
+      INSERT INTO wubi_entries VALUES (NULL, 'x', 1, 0);
+      INSERT INTO wubi_entries VALUES ('a', NULL, 1, 0);
+      INSERT INTO wubi_entries VALUES ('a', '工', 10, 0);
+      INSERT INTO wubi_entries VALUES ('aa', '乙', 50, 0);
+      INSERT INTO wubi_entries VALUES ('aa', '甲', 50, 0);
+    )SQL"));
+    sqlite3_close(db2);
+    sqlite3* ro2 = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open_v2(null_path.c_str(), &ro2, SQLITE_OPEN_READONLY, nullptr) ==
+                   SQLITE_OK);
+    WubiDict dict2;
+    std::string err2;
+    YH_EXPECT_TRUE(dict2.load(ro2, &err2));
+    YH_EXPECT_EQ(dict2.size(), std::size_t{3});
+    auto aa = dict2.query("aa");
+    YH_EXPECT_EQ(aa.size(), std::size_t{2});
+    YH_EXPECT_EQ(aa[0]->text, std::string("乙"));
+    YH_EXPECT_EQ(aa[1]->text, std::string("甲"));
+    sqlite3_close(ro2);
+    std::filesystem::remove(null_path);
+  }
+
+  // DictionaryService::default_db_path 环境变量优先级
+  {
+    ScopedEnv dict_env("YUNHAN_DICT_PATH");
+    ScopedEnv xdg_env("XDG_DATA_HOME");
+    ScopedEnv home_env("HOME");
+    dict_env.set("/tmp/custom-dict.db");
+    YH_EXPECT_EQ(DictionaryService::default_db_path(),
+                 std::filesystem::path("/tmp/custom-dict.db"));
+    dict_env.set(nullptr);
+    xdg_env.set("/tmp/xdg-data");
+    YH_EXPECT_EQ(DictionaryService::default_db_path(),
+                 std::filesystem::path("/tmp/xdg-data/yunhan/dict/yunhan.db"));
+    xdg_env.set(nullptr);
+    home_env.set("/tmp/home-dir");
+    YH_EXPECT_EQ(DictionaryService::default_db_path(),
+                 std::filesystem::path("/tmp/home-dir/.local/share/yunhan/dict/yunhan.db"));
+    home_env.set(nullptr);
+    YH_EXPECT_EQ(DictionaryService::default_db_path().string(),
+                 std::string("./yunhan/dict/yunhan.db"));
+  }
+
+  // DictionaryService：缺 meta / 旧 schema 加载失败但不崩溃
+  {
+    const auto empty_db = temp_db_path("service_empty");
+    std::filesystem::remove(empty_db);
+    sqlite3* edb = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(empty_db.c_str(), &edb) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(edb, "CREATE TABLE unrelated(x INTEGER);"));
+    sqlite3_close(edb);
+    const auto u1 = temp_db_path("service_empty_user");
+    std::filesystem::remove(u1);
+    {
+      DictionaryService svc(empty_db, u1);
+      YH_EXPECT_TRUE(!svc.ensure_loaded());
+      YH_EXPECT_TRUE(svc.query_pinyin("ni").empty());
+      YH_EXPECT_TRUE(svc.wubi_annotation("你").empty());
+    }
+    std::filesystem::remove(empty_db);
+    std::filesystem::remove(u1);
+    std::filesystem::remove(u1.string() + ".bak");
+
+    const auto old_db = temp_db_path("service_old_schema");
+    std::filesystem::remove(old_db);
+    sqlite3* odb = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(old_db.c_str(), &odb) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(odb, R"SQL(
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+      INSERT INTO meta VALUES ('schema_version', '1');
+    )SQL"));
+    sqlite3_close(odb);
+    const auto u2 = temp_db_path("service_old_user");
+    std::filesystem::remove(u2);
+    {
+      DictionaryService svc(old_db, u2);
+      YH_EXPECT_TRUE(!svc.ensure_loaded());
+    }
+    std::filesystem::remove(old_db);
+    std::filesystem::remove(u2);
+    std::filesystem::remove(u2.string() + ".bak");
+  }
+
+  // DictionaryService 析构时刷盘未提交的用户词频
+  {
+    YH_EXPECT_TRUE(build_fixture_db(path));
+    const auto user_path = temp_db_path("wubi_user_dtor");
+    std::filesystem::remove(user_path);
+    std::filesystem::remove(user_path.string() + ".bak");
+    {
+      DictionaryService svc(path, user_path);
+      YH_EXPECT_TRUE(svc.ensure_loaded());
+      svc.record_selection(Source::Wubi, "wqiy", "你");
+    }
+    {
+      UserDict reloaded(user_path);
+      YH_EXPECT_TRUE(reloaded.load());
+      YH_EXPECT_EQ(reloaded.count(Source::Wubi, "wqiy", "你"), 1);
+    }
+    std::filesystem::remove(user_path);
+    std::filesystem::remove(user_path.string() + ".bak");
+    std::filesystem::remove(path);
   }
 
   return yunhan::test::summary("wubi_dict");

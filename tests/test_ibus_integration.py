@@ -71,9 +71,22 @@ def main() -> int:
         )
         check(built.returncode == 0, f"构建夹具词库失败: {built.stderr}")
 
+        # 复制引擎到临时目录（旁边不放 yunhan-settings），并提供假的设置程序，
+        # 这样 Preferences 属性激活测试不会拉起真实 GUI 进程或残留会话总线名称。
+        engine_path = engine_path.resolve()
+        engine_copy = tmp / "engine" / "yunhan-engine"
+        engine_copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(engine_path, engine_copy)
+        engine_copy.chmod(0o755)
+        fake_bin = tmp / "bin"
+        fake_bin.mkdir(parents=True, exist_ok=True)
+        fake_settings = fake_bin / "yunhan-settings"
+        fake_settings.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        fake_settings.chmod(0o755)
+
         template = template_path.read_text(encoding="utf-8")
         component_xml = (
-            template.replace("@YUNHAN_ENGINE_EXEC@", str(engine_path))
+            template.replace("@YUNHAN_ENGINE_EXEC@", str(engine_copy))
             .replace("@PROJECT_VERSION@", "0.1.0")
         )
         (component_dir / "yunhan.xml").write_text(component_xml, encoding="utf-8")
@@ -89,6 +102,7 @@ def main() -> int:
                 "IBUS_ADDRESS": f"unix:path={sock}",
                 "YUNHAN_DICT_PATH": str(db_path),
                 "YUNHAN_USER_DB_PATH": str(tmp / "user.db"),
+                "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
             }
         )
         if schema_dir:
@@ -215,6 +229,39 @@ def main() -> int:
             pump(300)
             check(commits == ["你"], f"五笔 wqiy 上屏结果不对: {commits}")
 
+            # 选词后 2 秒防抖刷盘（GLib 秒级定时器有合并延迟，轮询等待）
+            user_db = tmp / "user.db"
+            debounced = None
+            deadline = time.time() + 6.0
+            while time.time() < deadline:
+                if user_db.exists():
+                    try:
+                        with sqlite3.connect(user_db) as udb:
+                            row = udb.execute(
+                                "SELECT count FROM user_freq WHERE kind='wubi' "
+                                "AND ctx='wqiy' AND text='你'"
+                            ).fetchone()
+                        if row is not None and row[0] >= 1:
+                            debounced = row
+                            break
+                    except sqlite3.Error:
+                        pass
+                pump(200)
+            check(debounced is not None and debounced[0] >= 1,
+                  f"防抖刷盘未写入选词: {debounced}")
+
+            # 组合中 reset 清空缓冲，随后空格不被消费也不上屏
+            commits.clear()
+            for ch in ("w", "q"):
+                check(press(ch), f"按键 {ch} 未被引擎消费")
+            pump(80)
+            ctx.reset()
+            pump(200)
+            processed = ctx.process_key_event(IBus.KEY_space, 0, 0)
+            pump(150)
+            check(not processed, "reset 后空格不应被消费")
+            check(commits == [], f"reset 后不应上屏: {commits}")
+
             # 数字选词：wq 下第 2 个候选为 你好（夹具）
             commits.clear()
             for ch in ("w", "q", "2"):
@@ -294,6 +341,10 @@ def main() -> int:
             ctx.process_key_event(IBus.KEY_Escape, 0, 0)
             pump(120)
 
+            # Preferences 属性激活不应崩溃（测试环境无显示器时设置窗口会自行退出）
+            ctx.property_activate("Preferences", 0)
+            pump(400)
+
             # focus_out 触发用户词频刷盘
             ctx.focus_out()
             pump(300)
@@ -313,6 +364,8 @@ def main() -> int:
 
             conn.signal_unsubscribe(sub_id)
             conn.signal_unsubscribe(lookup_sub_id)
+            ctx.destroy()
+            pump(300)
             bus.exit(False)
         finally:
             time.sleep(0.2)

@@ -79,5 +79,28 @@ int main() {
   yunhan::apply_display_text(pinyin, false);
   YH_EXPECT_EQ(pinyin.display_text, std::string("你"));
 
+
+  // 空列表与翻页/复位边界
+  CandidateList empty;
+  YH_EXPECT_EQ(empty.page_count(), std::size_t{0});
+  YH_EXPECT_TRUE(empty.page_first() == nullptr);
+  YH_EXPECT_TRUE(empty.selected_candidate() == nullptr);
+  YH_EXPECT_TRUE(empty.move_selection(1) == false);
+
+  list.set_items(items, 9);
+  YH_EXPECT_TRUE(list.next_page() == true);
+  YH_EXPECT_EQ(list.page(), std::size_t{1});
+  YH_EXPECT_TRUE(list.prev_page() == true);
+  YH_EXPECT_EQ(list.page(), std::size_t{0});
+  list.move_selection(3);
+  list.next_page();
+  list.reset();
+  YH_EXPECT_EQ(list.page(), std::size_t{0});
+  YH_EXPECT_EQ(list.selected(), std::size_t{0});
+
+  // page_size 为 0 时按 1 处理
+  list.set_items(items, 0);
+  YH_EXPECT_EQ(list.page_count(), items.size());
+
   return yunhan::test::summary("candidate");
 }

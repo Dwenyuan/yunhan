@@ -93,5 +93,29 @@ int main() {
     ShiftDetector d;
     YH_EXPECT_TRUE(d.on_key(shift_release(yunhan::ks::kShift_L, 50)) == Result::None);
   }
+
+  // 非 Shift 释放不影响状态
+  {
+    ShiftDetector d;
+    KeyEvent rel = letter_press('a');
+    rel.type = KeyEventType::Release;
+    YH_EXPECT_TRUE(d.on_key(rel) == Result::None);
+  }
+  // keycode 为 0 时使用 keysym 作为按键身份
+  {
+    ShiftDetector d;
+    YH_EXPECT_TRUE(d.on_key(shift_press(yunhan::ks::kShift_L, 0)) == Result::None);
+    YH_EXPECT_TRUE(d.on_key(shift_release(yunhan::ks::kShift_L, 0)) ==
+                   Result::SingleLeftClick);
+  }
+  // Shift 按住期间其他键自动重复也置 dirty
+  {
+    ShiftDetector d;
+    d.on_key(shift_press(yunhan::ks::kShift_L, 50));
+    KeyEvent repeat = letter_press('a');
+    repeat.is_repeat = true;
+    d.on_key(repeat);
+    YH_EXPECT_TRUE(d.on_key(shift_release(yunhan::ks::kShift_L, 50)) == Result::None);
+  }
   return yunhan::test::summary("shift_detector");
 }

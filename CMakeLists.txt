@@ -43,17 +43,22 @@ target_link_libraries(yunhan-core PUBLIC
 )
 target_compile_options(yunhan-core PRIVATE -Wall -Wextra -Wpedantic)
 
-# --- IBus 引擎可执行文件 ---
-add_executable(yunhan-engine
-  src/main.cpp
+# --- IBus 引擎库与可执行文件 ---
+add_library(yunhan-ibus STATIC
   src/ibus/engine.cpp
 )
-target_link_libraries(yunhan-engine PRIVATE
+target_link_libraries(yunhan-ibus PUBLIC
   yunhan-core
   PkgConfig::IBUS
   PkgConfig::GLIB
   PkgConfig::GIO
 )
+target_compile_options(yunhan-ibus PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(yunhan-engine
+  src/main.cpp
+)
+target_link_libraries(yunhan-engine PRIVATE yunhan-ibus)
 target_compile_options(yunhan-engine PRIVATE -Wall -Wextra -Wpedantic)
 
 if(GTK4_FOUND)
@@ -95,6 +100,13 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
   yunhan_add_test(test_log test_log.cpp)
   yunhan_add_test(test_state_machine test_state_machine.cpp)
 
+  add_executable(test_engine tests/test_engine.cpp)
+  target_link_libraries(test_engine PRIVATE yunhan-ibus)
+  target_compile_options(test_engine PRIVATE -Wall -Wextra -Wpedantic)
+  add_test(NAME test_engine COMMAND test_engine)
+  set_tests_properties(test_engine PROPERTIES
+    ENVIRONMENT "YUNHAN_DICT_PATH=/nonexistent;YUNHAN_USER_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/test_engine_user.db;GSETTINGS_SCHEMA_DIR=${YUNHAN_TEST_SCHEMA_DIR};GSETTINGS_BACKEND=memory")
+
   add_executable(bench_latency tests/bench_latency.cpp)
   target_link_libraries(bench_latency PRIVATE yunhan-core)
   target_compile_options(bench_latency PRIVATE -Wall -Wextra -Wpedantic)
@@ -123,12 +135,26 @@ if(YUNHAN_BUILD_TESTS AND BUILD_TESTING)
         ENVIRONMENT "GSETTINGS_SCHEMA_DIR=/nonexistent;GSETTINGS_BACKEND=memory;XDG_DATA_HOME=/nonexistent;XDG_DATA_DIRS=/nonexistent")
       if(GTK4_FOUND)
         find_program(XVFB_RUN xvfb-run)
+        find_program(DBUS_RUN_SESSION dbus-run-session)
         if(XVFB_RUN)
+          set(_settings_launcher ${XVFB_RUN} -a)
+          if(DBUS_RUN_SESSION)
+            # 隔离会话总线，避免与用户桌面上的设置窗口实例冲突
+            set(_settings_launcher ${DBUS_RUN_SESSION} -- ${XVFB_RUN} -a)
+          endif()
           add_test(NAME settings_app_smoke
-            COMMAND ${XVFB_RUN} -a ${CMAKE_COMMAND} -E env
+            COMMAND ${_settings_launcher} ${CMAKE_COMMAND} -E env
               GSETTINGS_SCHEMA_DIR=${YUNHAN_TEST_SCHEMA_DIR}
               GSETTINGS_BACKEND=memory
               $<TARGET_FILE:yunhan-settings> --check)
+          add_test(NAME settings_app_missing_schema
+            COMMAND ${_settings_launcher} ${CMAKE_COMMAND} -E env
+              GSETTINGS_SCHEMA_DIR=/nonexistent
+              GSETTINGS_BACKEND=memory
+              XDG_DATA_HOME=/nonexistent
+              XDG_DATA_DIRS=/nonexistent
+              $<TARGET_FILE:yunhan-settings> --check)
+          set_tests_properties(settings_app_missing_schema PROPERTIES WILL_FAIL TRUE)
         endif()
       endif()
     endif()

@@ -47,13 +47,14 @@ bool build_pinyin_db(const std::filesystem::path& path) {
       pinyin TEXT NOT NULL, text TEXT NOT NULL, weight INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (pinyin, text)) WITHOUT ROWID;
     INSERT INTO pinyin_syllables VALUES ('ni'), ('hao'), ('zhong'), ('guo'), ('xian'),
-      ('xi'), ('an'), ('na'), ('ne'), ('ma');
+      ('xi'), ('an'), ('na'), ('ne'), ('ma'), ('fang'), ('fan'), ('gan');
     INSERT INTO pinyin_entries VALUES
       ('ni', '你', 1000), ('ni', '尼', 500), ('ni hao', '你好', 800),
       ('ni hao ma', '你好吗', 500), ('hao', '好', 900),
       ('xian', '先', 900), ('xi an', '西安', 700), ('xi', '西', 600), ('an', '安', 600),
       ('na', '拿', 400), ('ne', '呢', 300), ('zhong guo', '中国', 1000),
-      ('zhong', '中', 800), ('guo', '国', 800);
+      ('zhong', '中', 800), ('guo', '国', 800), ('fang an', '方案', 500),
+      ('', '空', 100), ('ni', '', 100);
     INSERT INTO wubi_entries(code, text, weight) VALUES ('wqiy', '你', 100), ('vbg', '好', 100),
       ('wqvb', '你好', 80), ('khlg', '中国', 80), ('trnt', '我', 100);
     INSERT INTO char_wubi VALUES ('你', 'wqiy'), ('好', 'vbg'), ('中', 'kh'),
@@ -75,8 +76,8 @@ int main() {
   PinyinDict dict;
   std::string error;
   YH_EXPECT_TRUE(dict.load(db, &error));
-  YH_EXPECT_EQ(dict.size(), std::size_t{14});
-  YH_EXPECT_EQ(dict.syllable_count(), std::size_t{10});
+  YH_EXPECT_EQ(dict.size(), std::size_t{15});
+  YH_EXPECT_EQ(dict.syllable_count(), std::size_t{13});
 
   // 完整单音节：精确查询，不包含多音节词
   auto ni = dict.query("ni");
@@ -129,6 +130,11 @@ int main() {
   YH_EXPECT_TRUE(has_xian_first);
   YH_EXPECT_TRUE(has_xian_city);
 
+  // 等长多切分排序（fang an / fan gan）与多音词命中
+  auto fangan = dict.query("fangan");
+  YH_EXPECT_EQ(fangan.size(), std::size_t{1});
+  YH_EXPECT_EQ(fangan[0].commit_text, std::string("方案"));
+
   // 非法输入
   YH_EXPECT_TRUE(dict.query("zzz").empty());
   YH_EXPECT_TRUE(dict.query("NI").empty());
@@ -173,6 +179,70 @@ int main() {
     YH_EXPECT_TRUE(sm.on_key(space, cfg, commit));
     YH_EXPECT_EQ(commits.size(), std::size_t{1});
     YH_EXPECT_EQ(commits[0], std::string("你好"));
+  }
+
+
+  // 缺表/错误分支：error 指针可空
+  {
+    const auto bad_path = temp_db_path("pinyin_bad_schema");
+    std::filesystem::remove(bad_path);
+    sqlite3* rw = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(bad_path.c_str(), &rw) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(rw, R"SQL(
+      CREATE TABLE pinyin_syllables (syllable TEXT PRIMARY KEY) WITHOUT ROWID;
+    )SQL"));
+    sqlite3_close(rw);
+    sqlite3* ro = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open_v2(bad_path.c_str(), &ro, SQLITE_OPEN_READONLY, nullptr) ==
+                   SQLITE_OK);
+    PinyinDict bad;
+    std::string err;
+    YH_EXPECT_TRUE(!bad.load(ro, &err));  // 缺 pinyin_entries
+    YH_EXPECT_TRUE(!err.empty());
+    YH_EXPECT_TRUE(!bad.load(ro, nullptr));
+    sqlite3_close(ro);
+    std::filesystem::remove(bad_path);
+
+    const auto empty_path = temp_db_path("pinyin_empty_schema");
+    std::filesystem::remove(empty_path);
+    sqlite3* edb = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(empty_path.c_str(), &edb) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(edb, "CREATE TABLE unrelated(x INTEGER);"));
+    sqlite3_close(edb);
+    YH_EXPECT_TRUE(sqlite3_open_v2(empty_path.c_str(), &ro, SQLITE_OPEN_READONLY, nullptr) ==
+                   SQLITE_OK);
+    err.clear();
+    YH_EXPECT_TRUE(!bad.load(ro, &err));  // 缺 pinyin_syllables
+    YH_EXPECT_TRUE(!err.empty());
+    YH_EXPECT_TRUE(!bad.load(ro, nullptr));
+    sqlite3_close(ro);
+    std::filesystem::remove(empty_path);
+  }
+
+  // 单前缀切分数量上限 16 触发截断
+  {
+    const auto many_path = temp_db_path("pinyin_many_seg");
+    std::filesystem::remove(many_path);
+    sqlite3* db2 = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(many_path.c_str(), &db2) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(db2, R"SQL(
+      CREATE TABLE pinyin_syllables (syllable TEXT PRIMARY KEY) WITHOUT ROWID;
+      CREATE TABLE pinyin_entries (
+        pinyin TEXT NOT NULL, text TEXT NOT NULL, weight INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (pinyin, text)) WITHOUT ROWID;
+      INSERT INTO pinyin_syllables VALUES ('a'), ('aa');
+      INSERT INTO pinyin_entries VALUES ('aa', '啊', 100);
+    )SQL"));
+    sqlite3_close(db2);
+    sqlite3* ro2 = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open_v2(many_path.c_str(), &ro2, SQLITE_OPEN_READONLY, nullptr) ==
+                   SQLITE_OK);
+    PinyinDict many;
+    std::string err2;
+    YH_EXPECT_TRUE(many.load(ro2, &err2));
+    (void)many.query("aaaaaaaa");
+    sqlite3_close(ro2);
+    std::filesystem::remove(many_path);
   }
 
   std::filesystem::remove(path);

@@ -155,6 +155,61 @@ GtkWidget* build_window(GtkApplication* app, GSettings* settings) {
   return window;
 }
 
+
+void collect_widgets_by_type(GtkWidget* widget, GType type, std::vector<GtkWidget*>& out) {
+  if (widget == nullptr) return;
+  if (G_TYPE_CHECK_INSTANCE_TYPE(widget, type)) {
+    out.push_back(widget);
+  }
+  for (GtkWidget* child = gtk_widget_get_first_child(widget); child != nullptr;
+       child = gtk_widget_get_next_sibling(child)) {
+    collect_widgets_by_type(child, type, out);
+  }
+}
+
+bool exercise_check_bindings(GtkWidget* window, GSettings* settings) {
+  std::vector<GtkWidget*> switches;
+  std::vector<GtkWidget*> spins;
+  std::vector<GtkWidget*> dropdowns;
+  collect_widgets_by_type(window, GTK_TYPE_SWITCH, switches);
+  collect_widgets_by_type(window, GTK_TYPE_SPIN_BUTTON, spins);
+  collect_widgets_by_type(window, GTK_TYPE_DROP_DOWN, dropdowns);
+  if (switches.size() != 3 || spins.size() != 1 || dropdowns.size() != 2) {
+    return false;
+  }
+  static const char* const switch_keys[] = {
+      "show-wubi-code", "remember-input-mode", "debug-log"};
+  for (std::size_t i = 0; i < 3; ++i) {
+    const bool before = g_settings_get_boolean(settings, switch_keys[i]);
+    gtk_switch_set_active(GTK_SWITCH(switches[i]), !before);
+    if ((g_settings_get_boolean(settings, switch_keys[i]) != FALSE) == before) {
+      return false;
+    }
+  }
+  gtk_spin_button_set_value(GTK_SPIN_BUTTON(spins[0]), 7);
+  if (g_settings_get_int(settings, "page-size") != 7) {
+    return false;
+  }
+  static const char* const dropdown_expected[][2] = {
+      {"disabled", "toggle-chinese-english"},
+      {"commit-raw", "commit-first"},
+  };
+  static const char* const dropdown_keys[] = {"left-shift-action", "enter-action"};
+  for (std::size_t i = 0; i < 2; ++i) {
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(dropdowns[i]), 1);
+    gchar* value = g_settings_get_string(settings, dropdown_keys[i]);
+    const bool ok = g_strcmp0(value, dropdown_expected[i][0]) == 0;
+    g_free(value);
+    if (!ok) return false;
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(dropdowns[i]), 0);
+    value = g_settings_get_string(settings, dropdown_keys[i]);
+    const bool restored = g_strcmp0(value, dropdown_expected[i][1]) == 0;
+    g_free(value);
+    if (!restored) return false;
+  }
+  return true;
+}
+
 struct AppState {
   bool check_mode = false;
   bool ok = false;
@@ -177,11 +232,14 @@ void on_activate(GtkApplication* app, gpointer user_data) {
     return;
   }
   GtkWidget* window = build_window(app, settings);
+  if (state->check_mode) {
+    state->ok = exercise_check_bindings(window, settings);
+    gtk_window_destroy(GTK_WINDOW(window));
+    g_application_quit(G_APPLICATION(app));
+    return;
+  }
   state->ok = true;
   gtk_window_present(GTK_WINDOW(window));
-  if (state->check_mode) {
-    g_application_quit(G_APPLICATION(app));
-  }
 }
 
 }  // namespace

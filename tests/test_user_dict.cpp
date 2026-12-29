@@ -1,6 +1,7 @@
 #include <sqlite3.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -48,6 +49,34 @@ bool build_service_db(const std::filesystem::path& path) {
   sqlite3_close(db);
   return ok;
 }
+
+struct ScopedEnv {
+  std::string name;
+  bool had = false;
+  std::string old;
+
+  explicit ScopedEnv(const char* key)
+      : name(key) {
+    if (const char* value = std::getenv(key); value != nullptr) {
+      had = true;
+      old = value;
+    }
+  }
+  ~ScopedEnv() {
+    if (had) {
+      setenv(name.c_str(), old.c_str(), 1);
+    } else {
+      unsetenv(name.c_str());
+    }
+  }
+  void set(const char* value) {
+    if (value != nullptr) {
+      setenv(name.c_str(), value, 1);
+    } else {
+      unsetenv(name.c_str());
+    }
+  }
+};
 
 }  // namespace
 
@@ -218,6 +247,161 @@ int main() {
     YH_EXPECT_EQ(reloaded.count(Source::Wubi, "x", "bad"), 1);
     std::filesystem::remove(path);
     std::filesystem::remove(path.string() + ".bak");
+  }
+
+
+  // 6. default_db_path 环境变量优先级
+  {
+    ScopedEnv db_env("YUNHAN_USER_DB_PATH");
+    ScopedEnv xdg_env("XDG_DATA_HOME");
+    ScopedEnv home_env("HOME");
+
+    db_env.set("/tmp/custom-user.db");
+    YH_EXPECT_EQ(UserDict::default_db_path(), std::filesystem::path("/tmp/custom-user.db"));
+    db_env.set(nullptr);
+    xdg_env.set("/tmp/xdg-data");
+    YH_EXPECT_EQ(UserDict::default_db_path(),
+                 std::filesystem::path("/tmp/xdg-data/yunhan/user.db"));
+    xdg_env.set(nullptr);
+    home_env.set("/tmp/home-dir");
+    YH_EXPECT_EQ(UserDict::default_db_path(),
+                 std::filesystem::path("/tmp/home-dir/.local/share/yunhan/user.db"));
+    home_env.set(nullptr);
+    YH_EXPECT_EQ(UserDict::default_db_path().string(), std::string("./yunhan/user.db"));
+  }
+
+  // 7. 加载时跳过 NULL / 未知 kind，重复 load() 幂等
+  {
+    const auto path = temp_path("user_unknown_kind.db");
+    std::filesystem::remove(path);
+    std::filesystem::remove(path.string() + ".bak");
+    sqlite3* db = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(path.c_str(), &db) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(db, R"SQL(
+      CREATE TABLE user_freq(kind TEXT, ctx TEXT, text TEXT, count INTEGER);
+      INSERT INTO user_freq VALUES (NULL, 'a', 'x', 1);
+      INSERT INTO user_freq VALUES ('unknown', 'a', 'x', 2);
+      INSERT INTO user_freq VALUES ('wubi', 'wq', '你', 3);
+    )SQL"));
+    sqlite3_close(db);
+
+    UserDict user(path);
+    YH_EXPECT_TRUE(user.load());
+    YH_EXPECT_TRUE(user.load());
+    YH_EXPECT_EQ(user.size(), std::size_t{1});
+    YH_EXPECT_EQ(user.count(Source::Wubi, "wq", "你"), 3);
+    std::filesystem::remove(path);
+  }
+
+  // 8. record() 首次调用会隐式加载
+  {
+    const auto path = temp_path("user_auto_load.db");
+    std::filesystem::remove(path);
+    std::filesystem::remove(path.string() + ".bak");
+    UserDict user(path);
+    YH_EXPECT_TRUE(!user.loaded());
+    user.record(Source::Wubi, "a", "工");
+    YH_EXPECT_TRUE(user.loaded());
+    YH_EXPECT_TRUE(user.persistent());
+    YH_EXPECT_TRUE(user.flush());
+    std::filesystem::remove(path);
+  }
+
+  // 9. 备份路径被占用时 load() 失败并降级为内存模式
+  {
+    const auto path = temp_path("user_backup_blocked.db");
+    const auto backup = std::filesystem::path(path.string() + ".bak");
+    std::filesystem::remove(path);
+    std::filesystem::remove_all(backup);
+    std::filesystem::create_directories(backup);
+    {
+      FILE* fh = std::fopen((backup / "keep").c_str(), "wb");
+      YH_EXPECT_TRUE(fh != nullptr);
+      if (fh != nullptr) std::fclose(fh);
+    }
+    {
+      FILE* fh = std::fopen(path.c_str(), "wb");
+      YH_EXPECT_TRUE(fh != nullptr);
+      if (fh != nullptr) {
+        std::fputs("corrupt bytes", fh);
+        std::fclose(fh);
+      }
+    }
+    UserDict user(path);
+    YH_EXPECT_TRUE(!user.load());
+    YH_EXPECT_TRUE(!user.persistent());
+    user.record(Source::Wubi, "a", "工");
+    YH_EXPECT_EQ(user.count(Source::Wubi, "a", "工"), 1);
+    YH_EXPECT_TRUE(!user.flush());
+    std::filesystem::remove(path);
+    std::filesystem::remove_all(backup);
+  }
+
+  // 10. SELECT 阶段发现表结构不兼容：同样备份并重建
+  {
+    const auto path = temp_path("user_bad_schema.db");
+    const auto backup = std::filesystem::path(path.string() + ".bak");
+    std::filesystem::remove(path);
+    std::filesystem::remove(backup);
+    {
+      sqlite3* db = nullptr;
+      YH_EXPECT_TRUE(sqlite3_open(path.c_str(), &db) == SQLITE_OK);
+      YH_EXPECT_TRUE(exec_sql(db, "CREATE TABLE user_freq(x INTEGER);"));
+      sqlite3_close(db);
+    }
+    UserDict user(path);
+    YH_EXPECT_TRUE(user.load());
+    YH_EXPECT_TRUE(std::filesystem::exists(backup));
+    YH_EXPECT_EQ(user.size(), std::size_t{0});
+    user.record(Source::Wubi, "a", "工");
+    YH_EXPECT_TRUE(user.flush());
+    std::filesystem::remove(path);
+    std::filesystem::remove(backup);
+  }
+
+  // 11. 数据库被独占锁定时 flush 失败，解锁后可重试
+  {
+    const auto path = temp_path("user_locked.db");
+    std::filesystem::remove(path);
+    std::filesystem::remove(path.string() + ".bak");
+    UserDict user(path);
+    YH_EXPECT_TRUE(user.load());
+    sqlite3* external = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(path.c_str(), &external) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(external, "BEGIN EXCLUSIVE;"));
+    user.record(Source::Wubi, "x", "锁");
+    YH_EXPECT_TRUE(!user.flush());
+    YH_EXPECT_TRUE(user.has_dirty());
+    YH_EXPECT_TRUE(exec_sql(external, "ROLLBACK;"));
+    sqlite3_close(external);
+    YH_EXPECT_TRUE(user.flush());
+    YH_EXPECT_TRUE(!user.has_dirty());
+    std::filesystem::remove(path);
+  }
+
+  // 12. 写入前表被删除导致 prepare 失败：回滚并保留脏数据
+  {
+    const auto path = temp_path("user_drop_table.db");
+    std::filesystem::remove(path);
+    std::filesystem::remove(path.string() + ".bak");
+    UserDict user(path);
+    YH_EXPECT_TRUE(user.load());
+    sqlite3* external = nullptr;
+    YH_EXPECT_TRUE(sqlite3_open(path.c_str(), &external) == SQLITE_OK);
+    YH_EXPECT_TRUE(exec_sql(external, "DROP TABLE user_freq;"));
+    user.record(Source::Wubi, "x", "表");
+    YH_EXPECT_TRUE(!user.flush());
+    YH_EXPECT_TRUE(user.has_dirty());
+    YH_EXPECT_TRUE(exec_sql(external, R"SQL(
+      CREATE TABLE user_freq (
+        kind TEXT NOT NULL, ctx TEXT NOT NULL, text TEXT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL,
+        PRIMARY KEY (kind, ctx, text)) WITHOUT ROWID;
+    )SQL"));
+    sqlite3_close(external);
+    YH_EXPECT_TRUE(user.flush());
+    YH_EXPECT_TRUE(!user.has_dirty());
+    std::filesystem::remove(path);
   }
 
   return yunhan::test::summary("user_dict");
