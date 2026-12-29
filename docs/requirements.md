@@ -65,7 +65,7 @@
 
 - 每页候选数由 `page-size` 配置，默认 9。
 - 候选数据必须同时保存 `commit_text` 与 `display_text`；上屏只提交 `commit_text`。
-- 拼音候选显示文本形如 `汉字  wqiy`，其中五笔编码使用弱化样式（`IBusAttrList` 前景色）；`show-wubi-code=false` 时只显示汉字。
+- 拼音候选显示文本形如 `汉字  wqiy`，其中五笔编码使用弱化样式（`IBusAttrList` 前景色）；`show-wubi-code=false` 时只显示汉字。不渲染 `IBusText` 候选属性的面板（如 GNOME Shell 50 候选窗）退化为纯文本 `汉字  wqiy` 显示。
 - 词组优先使用五笔词表整词编码，否则逐字拼接（空格分隔）；有任一字无法反查时不显示编码标注。
 
 ### FR-6 选择与上屏

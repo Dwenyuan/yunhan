@@ -70,11 +70,15 @@ void update_lookup_table(IBusEngine* engine, YunhanEngineImpl* impl,
   for (const auto& candidate : candidates.items()) {
     IBusText* text = ibus_text_new_from_string(candidate.display_text.c_str());
     if (!candidate.annotation.empty()) {
+      const glong display_chars =
+          g_utf8_strlen(candidate.display_text.c_str(), -1);
       const glong commit_chars = g_utf8_strlen(candidate.commit_text.c_str(), -1);
       const glong annotation_chars = g_utf8_strlen(candidate.annotation.c_str(), -1);
       const guint start = static_cast<guint>(commit_chars + 2);
       const glong end = commit_chars + 2 + annotation_chars;
-      if (annotation_chars > 0 && end > static_cast<glong>(start)) {
+      // 仅当 display_text 实际包含标注（show-wubi-code 开启）时添加属性。
+      if (annotation_chars > 0 && end > static_cast<glong>(start) &&
+          end <= display_chars) {
         ibus_text_append_attribute(text, IBUS_ATTR_TYPE_FOREGROUND, 0x888888, start,
                                    static_cast<gint>(end));
       }

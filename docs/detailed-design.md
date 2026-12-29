@@ -303,7 +303,8 @@ class DictionaryService final : public CandidateProvider {
 - `commit` 回调：`ibus_engine_commit_text(self, ibus_text)`，其中文本为 `commit_text`。
 - preedit：`ibus_engine_update_preedit_text()` 显示缓冲；无缓冲时清空/隐藏。
 - 候选窗：`ibus_engine_update_lookup_table()`，每页 `page-size` 条；游标同步当前选中项。
-  - 每条候选用 `IBusText`；`display_text` 中标注部分通过 `IBusAttrList` 加 `IBUS_ATTR_TYPE_FOREGROUND`（颜色 0x888888）弱化；`show-wubi-code=false` 时无标注也无属性。
+  - 每条候选用 `IBusText`；`display_text` 中标注部分通过 `IBusAttrList` 加 `IBUS_ATTR_TYPE_FOREGROUND`（颜色 0x888888）弱化；`show-wubi-code=false` 时无标注也不附加属性（属性范围必须落在 `display_text` 字符长度内）。
+  - 说明：GNOME Shell 50 候选窗只对 preedit 应用 `IBusText` 属性，候选列表按纯文本渲染，因此 GNOME Shell 下显示 `汉字  wqiy` 但无弱化色。
 - 属性菜单：
   - `InputMode`（中/英，可见、可切换）；
   - `ShowWubiCode`：开关（绑定 GSettings `show-wubi-code`）；

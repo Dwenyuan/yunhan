@@ -147,7 +147,7 @@ yunhan/
 | `reset` | 清空输入缓冲、候选、preedit、按键序列 |
 | `enable` / `disable` | 注册/清理 IBus 属性菜单 |
 
-- 候选窗：`IBusLookupTable`（每页 9 条，可配置），`IBusText` 通过 `IBusAttrList` 对附加显示信息（五笔编码）做弱化颜色。
+- 候选窗：`IBusLookupTable`（每页 9 条，可配置），`IBusText` 通过 `IBusAttrList` 对附加显示信息（五笔编码）做弱化颜色（GNOME Shell 候选窗忽略候选属性，退化为纯文本标注显示）。
 - 上屏：`commit_text` 使用 **独立的上屏文本**，不是候选显示文本。例如拼音候选显示 `你  wqiy`，上屏只提交 `你`。
 - 属性菜单（顶栏小菜单）：中/英文状态、显示五笔编码开关、设置入口。
 

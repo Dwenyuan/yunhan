@@ -136,6 +136,7 @@ def main() -> int:
             ctx.set_capabilities(caps)
 
             commits: list[str] = []
+            lookup_tables: list[list[dict]] = []
             conn = bus.get_connection()
 
             def on_commit(_conn, _sender, _path, _iface, _signal, param) -> None:
@@ -146,6 +147,33 @@ def main() -> int:
                 else:
                     commits.append(str(payload))
 
+            def parse_lookup_table(param) -> list[dict]:
+                payload = param.unpack()[0]
+                candidates = []
+                if isinstance(payload, tuple):
+                    for item in payload:
+                        if isinstance(item, list) and item and isinstance(item[0], tuple):
+                            candidates = item
+                            break
+                parsed = []
+                for cand in candidates:
+                    attrs = []
+                    attrlist = cand[3] if isinstance(cand, tuple) and len(cand) >= 4 else None
+                    if isinstance(attrlist, tuple) and len(attrlist) >= 3:
+                        for attr in (attrlist[2] or []):
+                            if isinstance(attr, tuple) and len(attr) >= 6:
+                                attrs.append({
+                                    "type": attr[2],
+                                    "value": attr[3],
+                                    "start": attr[4],
+                                    "end": attr[5],
+                                })
+                    parsed.append({"text": str(cand[2]), "attrs": attrs})
+                return parsed
+
+            def on_lookup(_conn, _sender, _path, _iface, _signal, param) -> None:
+                lookup_tables.append(parse_lookup_table(param))
+
             sub_id = conn.signal_subscribe(
                 None,
                 "org.freedesktop.IBus.InputContext",
@@ -154,6 +182,15 @@ def main() -> int:
                 None,
                 Gio.DBusSignalFlags.NONE,
                 on_commit,
+            )
+            lookup_sub_id = conn.signal_subscribe(
+                None,
+                "org.freedesktop.IBus.InputContext",
+                "UpdateLookupTable",
+                ctx.get_object_path(),
+                None,
+                Gio.DBusSignalFlags.NONE,
+                on_lookup,
             )
 
             def pump(ms: int = 200) -> None:
@@ -219,10 +256,42 @@ def main() -> int:
             ctx.process_key_event(IBus.KEY_Escape, 0, 0)
             pump(120)
 
-            # ShowWubiCode 属性切换不崩溃（schema 可用时写回 GSettings）
+            # 候选显示文本与五笔编码标注属性（弱化色 0x888888）
+            lookup_tables.clear()
+            for ch in ("n", "i", "h", "a", "o"):
+                check(press(ch), f"按键 {ch} 未被引擎消费")
+            pump(200)
+            check(bool(lookup_tables), "未收到 UpdateLookupTable 信号")
+            cand = lookup_tables[-1][0]
+            check(cand["text"] == "你好  wqvb", f"拼音候选显示文本不对: {cand['text']}")
+            check(cand["attrs"] == [{"type": 2, "value": 0x888888, "start": 4, "end": 8}],
+                  f"标注属性不对: {cand['attrs']}")
+            ctx.process_key_event(IBus.KEY_Escape, 0, 0)
+            pump(120)
+
+            # ShowWubiCode 关闭后不再显示标注/属性
             ctx.property_activate("ShowWubiCode", 0)
+            pump(150)
+            lookup_tables.clear()
+            for ch in ("n", "i", "h", "a", "o"):
+                check(press(ch), f"按键 {ch} 未被引擎消费")
+            pump(200)
+            cand = lookup_tables[-1][0]
+            check(cand["text"] == "你好", f"关闭 show-wubi-code 后显示文本不对: {cand['text']}")
+            check(cand["attrs"] == [], f"关闭后不应有标注属性: {cand['attrs']}")
+            ctx.process_key_event(IBus.KEY_Escape, 0, 0)
             pump(120)
             ctx.property_activate("ShowWubiCode", 0)
+            pump(150)
+
+            # ShowWubiCode 重新打开后恢复标注
+            lookup_tables.clear()
+            for ch in ("n", "i", "h", "a", "o"):
+                check(press(ch), f"按键 {ch} 未被引擎消费")
+            pump(200)
+            cand = lookup_tables[-1][0]
+            check(cand["text"] == "你好  wqvb", f"重新打开后显示文本不对: {cand['text']}")
+            ctx.process_key_event(IBus.KEY_Escape, 0, 0)
             pump(120)
 
             # focus_out 触发用户词频刷盘
@@ -243,6 +312,7 @@ def main() -> int:
                   f"五笔选词未记录到 user.db: {rows}")
 
             conn.signal_unsubscribe(sub_id)
+            conn.signal_unsubscribe(lookup_sub_id)
             bus.exit(False)
         finally:
             time.sleep(0.2)

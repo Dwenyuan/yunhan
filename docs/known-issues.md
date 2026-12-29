@@ -9,7 +9,7 @@
 | 编号 | 事项 | 优先级 | 状态 |
 |---|---|---|---|
 | KI-1 | 五笔跨编码前缀候选排序被符号/生僻字抢占 | 高 | 已完成（2026-12-29） |
-| KI-2 | 候选窗显示（五笔编码弱化色、`show-wubi-code` 视觉）真实桌面未人工核对 | 中 | 待验证 |
+| KI-2 | 候选窗显示（五笔编码弱化色、`show-wubi-code` 视觉）真实桌面未人工核对 | 中 | 已完成（2026-12-29） |
 | KI-3 | Qt 应用真实桌面验收未完成（本机无 Qt 示例/绑定） | 中 | 待验证 |
 | KI-4 | 锁屏解锁后 `Shift_L` 验收未执行 | 中 | 待验证 |
 | KI-5 | 性能与内存指标（P95 < 10 ms、RSS < 100 MB、首键懒加载）未实测 | 中 | 待测试 |
@@ -33,10 +33,14 @@
 - **验证**：`test_build_dict.py`（freq 派生）、`test_wubi_dict`（精确顺序保留、前缀频排序、零词频过滤、全零兜底、boost）、`test_ibus_e2e_real_dict.py`（真实词库 `nih`+`2` → `你好`）全部通过。
 - **说明**：按需求 FR-3，五笔候选整体仍排在拼音候选之前，因此 `nih` 下 `尿频` 仍排第一；其后的 `你好` 已从第 4 位提升到第 2 位。
 
-### KI-2 候选窗视觉核对
+### KI-2 候选窗视觉核对（已完成 2026-12-29）
 
-- **现状**：`display_text`/`commit_text` 分离、标注文本与 `IBusAttrList` 前景色 `0x888888` 已由单测与 IBus 集成测试验证；真实桌面验收只核对了上屏文本，未人工查看候选窗渲染（GNOME Shell / 不同应用对 `IBusLookupTable` 属性颜色支持可能有差异）。
-- **待做**：在 GTK、终端等应用里人工确认拼音候选显示 `汉字  wqiy` 且编码弱化显示；切 `show-wubi-code` 开关观察即时变化。
+- **结论**：
+  - 引擎侧协议输出正确：集成测试已断言拼音候选 `display_text = "你好  wqvb"`、`IBusText` 属性为 `type=2 (FOREGROUND), value=0x888888, start=4, end=8`；上屏 `commit_text` 仍为 `你好`。
+  - 发现并修复一个真实 bug：关闭 `show-wubi-code` 时 `display_text` 已变为 `你好`，但 `engine.cpp` 仍按 `annotation` 非空追加属性（start/end 超出显示文本长度）。已改为仅当 `display_text` 实际包含标注且范围合法时才附加属性；集成测试覆盖开/关/再开三种状态。
+  - **GNOME Shell 50 限制**：GNOME Shell 候选窗（`ibusCandidatePopup.js`，位于 `/usr/lib/gnome-shell/libshell-18.so` 资源中）只对 preedit 应用 `IBusText` 属性，候选列表使用 `lookupTable.get_candidate(i).get_text()` 纯文本渲染，因此**不会渲染候选的五笔编码弱化色**；桌面上显示纯文本 `汉字  wqiy`（仍带编码标注，上屏只提交汉字）。支持 `IBusText` 属性的面板（如 ibus-ui-gtk3）仍可使用弱化色。
+- **验证**：`tests/test_ibus_integration.py` 新增 `UpdateLookupTable` 信号断言（显示文本、属性范围/颜色、`ShowWubiCode` 开关切换）。
+- **后续可选**：若要在 GNOME Shell 中视觉区分编码，需要 GNOME Shell 上游支持候选属性，或改用其它面板；当前采用文本标注作为通用兜底。
 
 ### KI-3 Qt 应用验收
 
