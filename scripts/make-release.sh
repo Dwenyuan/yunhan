@@ -47,6 +47,7 @@ install -m755 "$ROOT/scripts/install-user.sh" "$STAGE_DIR/scripts/install-user.s
 install -m755 "$ROOT/scripts/configure-app-ime.sh" "$STAGE_DIR/scripts/configure-app-ime.sh"
 install -m644 "$ROOT/scripts/configure-app-ime.py" "$STAGE_DIR/scripts/configure-app-ime.py"
 install -m644 "$ROOT/README.md" "$STAGE_DIR/README.md"
+cp -R "$ROOT/docs" "$STAGE_DIR/docs"
 install -m644 "$ROOT/LICENSE" "$STAGE_DIR/LICENSE"
 install -m644 "$ROOT/NOTICE" "$STAGE_DIR/NOTICE"
 mkdir -p "$RELEASE_DIR"

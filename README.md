@@ -108,14 +108,20 @@ ibus list-engine | grep yunhan
 
 ### Shift 切换中英文
 
-- **左 Shift 单击**：切换中文/英文模式；
+- **左 Shift 单击**：切换中文/英文模式（按下后释放，期间没有按其他键）；
 - **右 Shift 单击**：不切换；
-- 长按 Shift 或 `Shift + 字母` 不会误切换；
+- 长按 Shift 不会连续切换（松开时仍按一次单击处理）；
+- `Shift + 字母` 不会触发切换；
 - 窗口失焦、重置或解锁后会自动复位按键状态，不会出现 Shift 卡死。
 
 ### 打开设置
 
-在应用菜单 / Activities 搜索 **云汉五笔设置** 打开（也可运行 `yunhan-settings`；用户级安装路径为 `~/.local/libexec/yunhan/yunhan-settings`）。
+在应用菜单 / Activities 搜索 **云汉五笔设置** 打开。
+
+也可以用命令启动（按安装方式选择路径）：
+
+- deb 安装：`/usr/libexec/yunhan/yunhan-settings`
+- tar.gz 用户级安装：`~/.local/libexec/yunhan/yunhan-settings`
 
 设置窗口支持：
 
@@ -131,15 +137,20 @@ ibus list-engine | grep yunhan
 部分 Chromium/Electron 应用在 GNOME Wayland 下以原生 Wayland 启动时未开启 text-input 协议，需要额外启动参数才能使用输入法。可以：
 
 - 打开 **云汉五笔设置**，在「Electron / Chromium 应用兼容」区域点击 **扫描并配置应用**；
-- 或运行脚本：
+- 或使用命令行工具（按安装方式选择）：
 
 ```bash
-scripts/configure-app-ime.sh            # 自动扫描并写入用户级 desktop 覆盖
-scripts/configure-app-ime.sh --dry-run  # 只预览，不写入
-scripts/configure-app-ime.sh --restore  # 移除云汉五笔生成的覆盖
+# 源码目录
+scripts/configure-app-ime.sh
+
+# deb 安装
+yunhan-configure-app-ime
+
+# tar.gz 用户级安装
+~/.local/libexec/yunhan/configure-app-ime.sh
 ```
 
-脚本会扫描已安装的 desktop 项，根据 Chromium/Electron 运行时特征识别应用（包括 snap/flatpak），在 `~/.local/share/applications/` 写入用户级启动覆盖并注入 Wayland IME 参数。不会修改系统文件；新安装应用后可重新扫描，配置完成后需要完全退出并重新启动对应应用。
+以上命令都支持 `--dry-run`（只预览，不写入）和 `--restore`（移除云汉五笔生成的覆盖）。脚本会扫描已安装的 desktop 项，根据 Chromium/Electron 运行时特征识别应用（包括 snap/flatpak），在 `~/.local/share/applications/` 写入用户级启动覆盖并注入 Wayland IME 参数。不会修改系统文件；新安装应用后可重新扫描，配置完成后需要完全退出并重新启动对应应用。
 
 ## 常见问题
 
@@ -151,7 +162,7 @@ scripts/configure-app-ime.sh --restore  # 移除云汉五笔生成的覆盖
 
 ### 某些 Electron / Chromium 应用无法输入中文
 
-打开「云汉五笔设置」点击 **扫描并配置应用**，或执行 `scripts/configure-app-ime.sh`，然后完全退出并重新启动对应应用。
+打开「云汉五笔设置」点击 **扫描并配置应用**，或执行对应安装方式的命令行工具（见「Electron / Chromium 应用兼容」一节），然后完全退出并重新启动对应应用。
 
 ### Wine 应用无法输入中文
 
@@ -159,10 +170,16 @@ Wine 依赖 XIM 服务 `ibus-x11`。先确认：
 
 ```bash
 pgrep -fa ibus-x11
-DISPLAY=:0 xprop -root XIM_SERVERS
+xprop -root XIM_SERVERS
 ```
 
-正常情况下应看到 `@server=ibus`。若刚重新安装或重启过 IBus，请重新启动 Wine 应用；重新运行 `scripts/install-user.sh` 也会自动拉起 `ibus-x11`。
+正常情况下应看到 `@server=ibus`（如果 `xprop` 连不上 X 显示，请确认当前图形会话的 `DISPLAY`/`XAUTHORITY` 环境变量）。若 `ibus-x11` 没有运行，注销重新登录会自动启动；也可以在当前图形终端临时启动：
+
+```bash
+nohup /usr/libexec/ibus-x11 --kill-daemon >/dev/null 2>&1 &
+```
+
+若刚重新安装或重启过 IBus，请重新启动 Wine 应用。deb 安装和用户级安装二选一即可，不需要重复运行 `install-user.sh`。
 
 ### 如何重置用户词频
 
@@ -175,7 +192,23 @@ rm -f ~/.local/share/yunhan/user.db
 ### 卸载
 
 - deb 安装：`sudo apt remove yunhan`
-- 用户级安装：删除 `~/.local/libexec/yunhan/`、`~/.local/share/ibus/component/yunhan.xml`、`~/.local/share/glib-2.0/schemas/org.yunhan.ibus.gschema.xml`、`~/.local/share/yunhan/`、`~/.local/share/applications/org.yunhan.Settings.desktop` 以及 `~/.config/environment.d/90-yunhan-ibus.conf`，再注销重新登录。
+- 用户级安装：删除以下文件和目录后注销重新登录：
+
+```bash
+rm -rf ~/.local/libexec/yunhan ~/.local/share/yunhan ~/.local/share/doc/yunhan
+rm -f ~/.local/share/ibus/component/yunhan.xml \
+  ~/.local/share/glib-2.0/schemas/org.yunhan.ibus.gschema.xml \
+  ~/.local/share/applications/org.yunhan.Settings.desktop \
+  ~/.local/share/icons/hicolor/scalable/apps/yunhan.svg \
+  ~/.config/environment.d/90-yunhan-ibus.conf
+find ~/.local/share/icons/hicolor -path '*/apps/yunhan.png' -delete 2>/dev/null || true
+if [ -d ~/.local/share/glib-2.0/schemas ]; then
+  glib-compile-schemas ~/.local/share/glib-2.0/schemas 2>/dev/null || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor 2>/dev/null || true
+fi
+```
 
 ## 从源码构建与测试
 
